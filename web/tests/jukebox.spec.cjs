@@ -5,6 +5,7 @@ const journeySongs = ['compass_rose', 'jellyfish_jam', 'kite_runner', 'sands_of_
   'anchor_point', 'butterfly_byte'];
 
 test('jukebox picks songs, pauses, mutes, stops, and restores game music', async ({ page }, testInfo) => {
+  test.slow(); // This session synthesizes and plays seventeen distinct scores.
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');

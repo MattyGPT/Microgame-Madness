@@ -44,9 +44,19 @@ test('48 shop trails are sorted, purchased once, equipped separately, and retain
   expect(errors).toEqual([]);
 });
 
+async function equipTrail(page, id) {
+  await leaveFullscreen(page);
+  await page.locator('[data-game="shop"]').click();
+  await page.locator('#shop-trails-tab').click();
+  const button = page.locator(`[data-trail="${id}"] button`);
+  await button.click();
+  await button.click();
+  await expect(button).toHaveText('Equipped ✓');
+}
+
 test('trails follow real turtle movement, fade on stopping, freeze on pause, and stay absent in Core',async({page},testInfo)=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.evaluate(()=>{saved.turtleTrail='trail_starlight_steps';saved.shop.owned.push(saved.turtleTrail);});
+  await equipTrail(page, 'trail_starlight_steps');
   for(const [mode,difficulty] of [['dodge','easy'],['boss','mean'],['pumpkin','baby'],['wrath','bone_gauntlet']]) {
     await page.evaluate(([mode,difficulty])=>{selectGame(mode);startGame(difficulty);},[mode,difficulty]);
     await settleFullscreen(page);
@@ -75,7 +85,8 @@ test('trails follow real turtle movement, fade on stopping, freeze on pause, and
 
 test('reduced motion suppresses gameplay particles and animating shop previews',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.evaluate(()=>{saved.turtleTrail='trail_mint_mist';saved.shop.owned.push(saved.turtleTrail);selectGame('dodge');startGame('easy');});
+  await equipTrail(page, 'trail_mint_mist');
+  await page.evaluate(()=>{selectGame('dodge');startGame('easy');});
   await settleFullscreen(page);
   await page.keyboard.down('ArrowRight');await page.waitForTimeout(200);await page.keyboard.up('ArrowRight');
   expect(await page.evaluate(()=>turtleTrailField.particles.length)).toBe(0);

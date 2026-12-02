@@ -14,7 +14,8 @@ const geomayhemBossSongs = BossAudio.profiles.map(profile=>({
 })).concat(JukeboxArchive.tracks.filter(track=>track.kind==='boss').map(track=>({...track,bossLevel:track.level,bossMode:track.mode,bossPhase:track.phase})));
 // Keep the original catalog (including boss battles) above the expanded archive.
 const addedJukeboxIds = new Set([...JukeboxArchive.tracks.map(track=>track.id),'tearesseract_prelude','gaster_signal']);
-const jukeboxTracks = [...new Map([...ArcadeMusic.jukeboxTracks,...geomayhemBossSongs].map(track=>[track.id,track])).values()]
+const jukeboxById = new Map([...ArcadeMusic.jukeboxTracks,...geomayhemBossSongs].map(track=>[track.id,track]));
+const jukeboxTracks = [...jukeboxById.values()]
   .sort((a,b)=>Number(addedJukeboxIds.has(a.id))-Number(addedJukeboxIds.has(b.id)));
 const modes = {
   treasure: {title:"Treasure Trove",category:"TREASURE TRACKING",art:"◇",heading:"Keep your eyes on the prize.",copy:"One hidden gem. More chests, faster shuffles, and trickier crossings each round.",accent:"#ffda83",controls:"Watch the gem · Follow its chest · Tap, click, or use Tab + Enter to choose",localOnly:true,temporary:true,difficulties:{}},
@@ -798,7 +799,7 @@ function styleSongCard(button, id) {
   path.setAttribute("d", sleevePaths[motif]);
   art.append(path);
   button.prepend(art);
-  const duration = jukeboxTracks.find(track => track.id === id).duration;
+  const duration = jukeboxById.get(id).duration;
   const length = document.createElement('span');
   length.className = 'song-length';
   length.textContent = `${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`;
@@ -950,8 +951,9 @@ function syncSingularityCard() {
   const unlocked = !!saved.unlocks.singularity;
   document.querySelector('[data-game="singularity"]').hidden = !unlocked;
   $("singularity-rift").hidden = unlocked;
-  $("game-count").textContent = unlocked ? "15" : "14";
-  $("game-total").textContent = `${unlocked ? 10 : 9} GAMES + JUKEBOX + CLOSET + SHOP + GUIDE + NANO LAB / ENDLESS REMATCHES`;
+  const playable = document.querySelectorAll('.game-grid [data-card-kind="microgame"]:not([hidden]):not(#singularity-rift)').length;
+  $("game-count").textContent = String(playable);
+  $("game-total").textContent = `${playable} GAMES + JUKEBOX + CLOSET + SHOP + GUIDE / ENDLESS REMATCHES`;
 }
 function unlockSingularity(navigate = true) {
   saved.unlocks.singularity = true;
@@ -2138,18 +2140,8 @@ function selectGame(mode) {
       if (mode === "jukebox") {
         const item = document.createElement("div");
         item.className = "jukebox-song-item";
-        const progress = document.createElement("div");
-        progress.className = "song-progress";
-        progress.dataset.songProgress = value;
-        progress.hidden = true;
-        const slider = document.createElement("input");
-        slider.type = "range"; slider.min = "0"; slider.max = "100"; slider.step = ".1"; slider.value = "0";
-        slider.setAttribute("aria-label", `Seek in ${label}`);
-        slider.addEventListener("input", () => seekJukebox(Number(slider.value)));
-        const times = document.createElement("div");
-        times.className = "song-progress-times";
-        times.innerHTML = '<span class="song-elapsed">0:00</span><span class="song-duration">0:00</span>';
-        progress.append(slider, times); item.append(button, progress);
+        button.setAttribute("aria-pressed", "false");
+        item.append(button);
         return item;
       }
       return button;
@@ -3550,7 +3542,7 @@ document.addEventListener("autumn-room-state", syncMusic);
 document.addEventListener("news-room-state", syncMusic);
 function renderNowPlaying() {
   const indicator = $("now-playing");
-  const track = bossJukebox.playing?bossJukebox.track:jukeboxTracks.find(track => track.id === musicPlayer?.current?.track);
+  const track = bossJukebox.playing?bossJukebox.track:jukeboxById.get(musicPlayer?.current?.track);
   const audible = soundOn && (bossJukebox.playing||musicPlayer?.playing) && audioContext?.state === "running" && track;
   indicator.hidden = !audible;
   const text = audible ? `♫ Now playing: ${track.title}` : "";
@@ -3575,7 +3567,7 @@ function jukeboxPosition() {
 }
 function updateJukeboxProgress() {
   if (selected !== "jukebox" || !selectedDifficulty) return;
-  const progress = document.querySelector(`[data-song-progress="${selectedDifficulty}"]`);
+  const progress = activeSongCard?.nextElementSibling;
   if (!progress) return;
   const {duration, elapsed} = jukeboxPosition();
   const slider = progress.querySelector('input');
@@ -3607,17 +3599,36 @@ function seekJukebox(seconds) {
   updateJukeboxProgress();
 }
 const jukeboxSearch=JukeboxSearch.mount($("jukebox-search"),jukeboxTracks,$("difficulty-choices"));
+let activeSongCard = null;
 function renderJukebox() {
-  document.querySelectorAll('[data-song-progress]').forEach(progress => {
-    progress.hidden = progress.dataset.songProgress !== selectedDifficulty;
-  });
   const title = modes.jukebox.difficulties[selectedDifficulty]?.[0];
+  const card = title ? $("difficulty-choices").querySelector(`[data-difficulty="${selectedDifficulty}"]`) : null;
+  if (card !== activeSongCard) {
+    if (activeSongCard) {
+      activeSongCard.setAttribute("aria-pressed", "false");
+      activeSongCard.parentElement?.querySelector(".song-progress")?.remove();
+    }
+    activeSongCard = card;
+    if (card) {
+      card.setAttribute("aria-pressed", "true");
+      const progress = document.createElement("div");
+      progress.className = "song-progress";
+      progress.dataset.songProgress = selectedDifficulty;
+      const slider = document.createElement("input");
+      slider.type = "range"; slider.min = "0"; slider.max = "100"; slider.step = ".1"; slider.value = "0";
+      slider.setAttribute("aria-label", `Seek in ${title}`);
+      slider.addEventListener("input", () => seekJukebox(Number(slider.value)));
+      const times = document.createElement("div");
+      times.className = "song-progress-times";
+      times.innerHTML = '<span class="song-elapsed">0:00</span><span class="song-duration">0:00</span>';
+      progress.append(slider, times);
+      card.parentElement.append(progress);
+    }
+  }
   $("jukebox-status").textContent = title
     ? `${!soundOn ? "Muted" : jukeboxPaused ? "Paused" : musicPlayer?.loadError ? "Unable to load" : musicPlayer?.loadingTrack===selectedDifficulty ? "Preparing" : "Now playing"}: ${title}` : "Choose a song to start listening.";
   $("jukebox-pause").textContent = jukeboxPaused ? "Resume" : "Pause";
   $("jukebox-pause").disabled = $("jukebox-stop").disabled = !title;
-  document.querySelectorAll("[data-difficulty]").forEach(button =>
-    button.setAttribute("aria-pressed", String(button.dataset.difficulty === selectedDifficulty)));
 }
 $("jukebox-pause").onclick = () => {
   jukeboxPaused = !jukeboxPaused;
@@ -4167,6 +4178,7 @@ window.addEventListener("pageshow", event => {
   if (event.persisted) websiteTimeCheckpoint = performance.now();
 });
 applyCubieCustom();
+syncSingularityCard();
 selectGame("hangman");
 if (saved.unlocks.singularity || saved.player.trim().toUpperCase() === "GRAVITRON")
   unlockSingularity(false);

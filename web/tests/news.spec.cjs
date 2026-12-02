@@ -142,3 +142,47 @@ test('transient news_team outage does not close Autumn Room or wipe unsent draft
  await expect(page.locator('#autumn-room')).toBeVisible();
  await expect(page.locator('#autumn-message')).toHaveValue('Unsent draft stays safe');
 });
+
+test('players whose saved session needs sign-in can still read News and Suggestions',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('microgame-madness.welcome.v1','complete'));
+ await page.route('**/leaderboard-config.json',r=>r.fulfill({json:{url:'https://news.test',key:'public'}}));
+ await page.route('**/__news',r=>r.fulfill({status:404,json:{}}));
+ await page.route('https://news.test/**',r=>r.fulfill({json:{
+  posts:[{id:'post',title:'Public update',created_at:'2026-11-23'}],
+  comments:[{id:'idea',body:'Public suggestion',created_at:'2026-11-23'}],
+ }}));
+ await page.goto('/');
+ await page.evaluate(()=>{
+  accountApp={session:{
+   snapshot:()=>({user:{id:'returning-player',is_anonymous:false},requiresSignIn:true}),
+   token:async()=>{throw Error('Sign in again');},subscribe:()=>{},
+  }};
+ });
+ await page.locator('#news-open').click();
+ await page.locator('#news-suggestions').click();
+ await expect(page.locator('#news-list')).toContainText('Public suggestion');
+ await page.locator('#news-posts').click();
+ await expect(page.locator('#news-list')).toContainText('Public update');
+ await expect(page.locator('#news-publish')).toBeHidden();
+});
+
+test('switching tabs during an outage uses the matching cached feed',async({page})=>{
+ let offline=false;
+ await page.addInitScript(()=>localStorage.setItem('microgame-madness.welcome.v1','complete'));
+ await page.route('**/leaderboard-config.json',r=>r.fulfill({json:{url:'https://news.test',key:'public'}}));
+ await page.route('**/__news',r=>r.fulfill({status:404,json:{}}));
+ await page.route('https://news.test/**',r=>offline?r.fulfill({status:503,json:{}}):r.fulfill({json:{
+  posts:[{id:'post',title:'News headline',created_at:'2026-11-23'}],
+  comments:[{id:'idea',body:'Community idea',created_at:'2026-11-23'}],
+ }}));
+ await page.goto('/');
+ await page.locator('#news-open').click();
+ await expect(page.locator('#news-list')).toContainText('News headline');
+ offline=true;
+ await page.locator('#news-suggestions').click();
+ await expect(page.locator('#news-list')).toContainText('Community idea');
+ await expect(page.locator('#news-status')).toContainText('last loaded feed');
+ offline=false;
+ await page.locator('#news-refresh').click();
+ await expect(page.locator('#news-status')).toBeEmpty();
+});

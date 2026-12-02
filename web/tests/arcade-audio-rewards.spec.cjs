@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('Core aftermath loops until a game is selected and resets on reload', async ({ page }) => {
   await leaveFullscreen(page);
   await page.locator('#player').fill('GRAVITRON');
+  await page.waitForFunction(() => coreOrigin.open);
   await expect(page.locator('#core-origin')).toBeVisible();
   await page.evaluate(() => coreOrigin.close());
   expect(await page.evaluate(() => coreAftermath)).toBe(true);
@@ -22,6 +23,7 @@ test('Core aftermath loops until a game is selected and resets on reload', async
   await page.locator('#player').fill('');
   await leaveFullscreen(page);
   await page.locator('#player').fill('GRAVITRON');
+  await page.waitForFunction(() => coreOrigin.open);
   await expect(page.locator('#core-origin')).toBeVisible();
   await page.evaluate(() => coreOrigin.close());
   await expect.poll(() => page.evaluate(() => musicPlayer?.current?.track)).toBe('core_aftermath');

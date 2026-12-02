@@ -83,7 +83,9 @@ async function finishHangman(page, name) {
 }
 
 test('unconfigured global rankings leave local scores and achievements usable', async ({ page }) => {
+  await page.clock.install();
   await openGame(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const before = await page.evaluate(() => localStorage.getItem('microgame-madness.v1'));
   await page.locator('#global-tab').click();
   await expect(page.locator('#leaderboard-status')).toContainText('aren’t connected yet');

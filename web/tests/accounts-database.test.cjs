@@ -15,8 +15,12 @@ async function setup(t, { legacy = false, withoutCombined = false } = {}) {
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema auth; create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;`);
-  for (const filename of fs.readdirSync(path.resolve(__dirname,'../../supabase/migrations')).filter(f => f.endsWith('.sql') && (!(legacy || withoutCombined) || !f.includes('penguin_pool_rankings') && !f.includes('balloon_rankings') && !f.includes('balloon_multipliers') && !f.includes('coindrop_world_rankings') && !f.includes('backend_hardening')) && (!(legacy || withoutCombined) || !/_(news|local_creator_chat)/.test(f)) && (!withoutCombined || (!f.includes('combined_leaderboards') && !f.includes('keyrush_endurance') && !f.includes('wrath_variants') && !f.includes('wrath_exclusive_attacks'))) && (!legacy || (!f.includes('lifetime_leaderboards') && !f.includes('combined_leaderboards') && !f.includes('keyrush_endurance') && !f.includes('wrath_variants') && !f.includes('wrath_exclusive_attacks')))).sort())
-    await db.exec(fs.readFileSync(path.resolve(__dirname,'../../supabase/migrations',filename),'utf8'));
+  const migrations = path.resolve(__dirname, '../../supabase/migrations');
+  const cutoff = legacy ? '20261111000000' : withoutCombined ? '20261112000000' : null;
+  for (const filename of fs.readdirSync(migrations).sort()) {
+    if (filename.endsWith('.sql') && (!cutoff || filename < cutoff))
+      await db.exec(fs.readFileSync(path.join(migrations, filename), 'utf8'));
+  }
   await db.query('insert into auth.users values($1),($2)',[first,second]);
   const role = async (name, owner = '') => {
     await db.exec('reset role'); await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]); await db.exec(`set role ${name}`);

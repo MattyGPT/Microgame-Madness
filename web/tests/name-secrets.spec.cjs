@@ -90,25 +90,37 @@ test('Gaster reloads once, waits five seconds, and reveals the redacted award on
   await card.screenshot({ path: testInfo.outputPath('redacted-achievement.png') });
   await leaveFullscreen(page);
   await page.locator('#player').click();
-  const reloaded = page.waitForEvent('load');
+  // Observe the effect from navigation, even if game loading finishes during the film.
+  await page.addInitScript(() => {
+    const schedule = window.setTimeout.bind(window);
+    window.setTimeout = (callback, delay, ...args) => {
+      if (callback?.name === 'startGasterSequence') {
+        window.gasterSchedule = { at: performance.now(), delay };
+      }
+      return schedule(callback, delay, ...args);
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!pendingGaster) return;
+      const blackout = document.getElementById('gaster-blackout');
+      window.beforeBlackout = {
+        hidden: blackout.hidden, score: document.getElementById('profile-score').textContent,
+        toastHidden: document.getElementById('achievement-toast').hidden,
+      };
+      window.gasterTimings = [];
+      new MutationObserver(() => window.gasterTimings.push(performance.now()))
+        .observe(blackout, { attributes: true, attributeFilter: ['hidden'] });
+      window.secretProbe = audioContext.createAnalyser();
+      audioMaster.connect(window.secretProbe);
+    }, { once: true });
+  });
+  const reloaded = page.waitForEvent('domcontentloaded');
   await leaveFullscreen(page);
   await page.locator('#player').fill('  gAsTeR  ');
   await reloaded;
-  await expect(page.locator('#runtime-status')).toContainText('All games ready', { timeout: 30000 });
+  await expect(page.locator('#gaster-blackout')).toBeVisible({ timeout: 10000 });
+  expect(await page.evaluate(() => window.beforeBlackout)).toEqual({hidden:true,score:'10',toastHidden:true});
   expect(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type)).toBe('reload');
   expect(await page.evaluate(() => history.state?.gasterSequence)).toBeUndefined();
-  await expect(page.locator('#profile-score')).toHaveText('10');
-  await expect(page.locator('#achievement-toast')).toBeHidden();
-  await expect(page.locator('#gaster-blackout')).toBeHidden();
-  await page.evaluate(() => {
-    window.gasterTimings = [];
-    new MutationObserver(() => window.gasterTimings.push(performance.now()))
-      .observe(document.querySelector('#gaster-blackout'), { attributes: true, attributeFilter: ['hidden'] });
-    window.secretProbe = audioContext.createAnalyser();
-    audioMaster.connect(window.secretProbe);
-  });
-  await expect.poll(() => page.evaluate(() => audioContext.state)).toBe('running');
-  await expect(page.locator('#gaster-blackout')).toBeVisible({ timeout: 6500 });
   const blackout = await page.locator('#gaster-blackout').evaluate(el => ({
     background: getComputedStyle(el).backgroundColor,
     width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height,
@@ -131,7 +143,8 @@ test('Gaster reloads once, waits five seconds, and reveals the redacted award on
   await expect(page.locator('#gaster-blackout')).toBeHidden({ timeout: 8500 });
   const timings = await page.evaluate(() => window.gasterTimings);
   expect(timings[0]).toBeGreaterThanOrEqual(4900);
-  expect(timings[0]).toBeLessThan(6000);
+  const schedule = await page.evaluate(() => window.gasterSchedule);
+  expect(Math.abs(schedule.delay - Math.max(0, 5000 - schedule.at))).toBeLessThan(10);
   expect(timings[1] - timings[0]).toBeGreaterThan(6500);
   expect(timings[1] - timings[0]).toBeLessThan(7300);
   expect(await page.evaluate(() => document.body.inert)).toBe(false);

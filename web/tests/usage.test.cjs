@@ -216,3 +216,16 @@ test('closing detaches listeners and drops the buffer', async () => {
   await usage.flush();
   assert.deepEqual(calls, []);
 });
+
+test('a failed in-flight request cannot revive a closed usage client', async () => {
+  let rejectRequest;
+  const usage = new Client(config, { storage: storage(), events: windowStub(), navigator: {},
+    fetch: () => new Promise((resolve, reject) => { rejectRequest = reject; }) });
+  const pending = usage.visit();
+  usage.close();
+  rejectRequest(new Error('offline'));
+  await pending;
+  usage.play('hangman', 'easy');
+  assert.deepEqual(usage.buffer, []);
+  assert.equal(usage.timer, null);
+});

@@ -131,6 +131,7 @@ const AccountApp = (() => {
         await this.controller.initialize(copy(this.getProfile()));
         if (this.controller.state().importRequired) this.registrationHandle = this.session.snapshot().user?.handle || null;
         await this.controller.claimStream(await this.tabIdentity());
+        await this.restoreFinishedRuns();
         await this.restoreForge();
         this.controller.subscribe(state => {
           this.render();
@@ -230,7 +231,7 @@ const AccountApp = (() => {
     startRun(mode, difficulty) {
       if (difficulty === 'final_cutscene') return;
       this.lastFinishedRun = null;
-      this.currentRun = { id: crypto.randomUUID(), mode, difficulty, last: null, signature: '' };
+      this.currentRun = { id: crypto.randomUUID(), mode, difficulty, startedAt: Date.now(), last: null, signature: '' };
       this.usage?.play(mode, difficulty);
       this.enqueue('run.start', { mode, difficulty }, { runId: this.currentRun.id }).catch(() => {});
     }
@@ -252,7 +253,48 @@ const AccountApp = (() => {
       this.currentRun = null;
       this.usage?.finish(run.mode, run.difficulty, outcome);
       const data = snapshot ? compactSnapshot(snapshot) : run.last || { mode: run.mode, difficulty: run.difficulty, score: 0 };
-      this.enqueue('run.finish', { snapshot: data, outcome }, { runId: run.id, occurredAt }).catch(() => {});
+      const payload = { snapshot: data, outcome };
+      const key = this.controller?.streamId && this.finishedRunPrefix(this.controller) + run.id;
+      // The result screen can be followed immediately by a reload, before
+      // the queued IndexedDB transaction has committed the winning result.
+      try {
+        if (key) sessionStorage.setItem(key, JSON.stringify({
+          mode: run.mode, difficulty: run.difficulty, startedAt: run.startedAt, occurredAt, payload
+        }));
+      } catch { /* Normal IndexedDB saving still works without session storage. */ }
+      this.enqueue('run.finish', payload, { runId: run.id, occurredAt }).then(() => {
+        if (key) sessionStorage.removeItem(key);
+      }).catch(() => {});
+    }
+    finishedRunPrefix(state) {
+      return `microgame-madness.finished-run:${state.owner}:${state.streamId}:`;
+    }
+    async restoreFinishedRuns() {
+      const state = this.controller.state();
+      const prefix = this.finishedRunPrefix(state);
+      const results = [];
+      try {
+        for (const key of Object.keys(sessionStorage).filter(key => key.startsWith(prefix))) {
+          try {
+            const result = JSON.parse(sessionStorage.getItem(key));
+            if (result?.payload) results.push({ key, result });
+          } catch { /* Ignore a malformed receipt without blocking other saves. */ }
+        }
+      } catch { return; }
+      results.sort((a, b) => a.result.occurredAt - b.result.occurredAt);
+      for (const { key, result } of results) {
+        const runId = key.slice(prefix.length);
+        try {
+          const existing = this.controller.state().profile.runs?.[runId];
+          if (!existing) await this.controller.enqueue('run.start', {
+            mode: result.mode, difficulty: result.difficulty
+          }, { runId, occurredAt: result.startedAt });
+          if (!existing?.finished) await this.controller.enqueue('run.finish', result.payload, {
+            runId, occurredAt: result.occurredAt
+          });
+          sessionStorage.removeItem(key);
+        } catch (error) { this.message(error.message); }
+      }
     }
     forgeRecoveryKey() { return `microgame-madness.forge-recovery:${this.controller?.state().owner || 'guest'}`; }
     async restoreForge() {

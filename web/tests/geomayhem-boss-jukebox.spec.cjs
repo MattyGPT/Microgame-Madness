@@ -1,5 +1,6 @@
 const {test,expect,openGame,leaveFullscreen}=require('./fixtures/game.cjs');
 test('all twenty boss themes play through the jukebox with pause, mute, stop and scene controls',async({page},info)=>{
+  test.slow(); // Exercise all twenty soundtracks in one browser session.
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await openGame(page);await leaveFullscreen(page);await page.locator('[data-game="jukebox"]').click();
  await expect(page.locator('[data-difficulty^="geomayhem_boss_"]')).toHaveCount(20);
  for(let level=1;level<=20;level++){

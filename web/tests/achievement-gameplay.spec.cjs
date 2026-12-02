@@ -283,11 +283,13 @@ test('winning real Hangman on the last guess awards Down to the Wire once', asyn
 });
 
 test('all achievement tiers celebrate immediately, hold confetti four seconds, then fade and clean up', async ({ page }, testInfo) => {
+  await page.clock.install();
   await openGame(page);
   expect(await page.evaluate(() => pendingAchievementDing)).toBe(true);
   await leaveFullscreen(page);
   await page.locator('#player').click();
   await expect.poll(() => page.evaluate(() => pendingAchievementDing)).toBe(false);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.evaluate(() => {
     window.awardSounds = [];
     const create = audioContext.createOscillator.bind(audioContext);
@@ -347,7 +349,9 @@ test('all achievement tiers celebrate immediately, hold confetti four seconds, t
   expect(await page.evaluate(() => window.awardSounds.every(osc => osc.type === 'sine' && osc.frequency.value === 1568))).toBe(true);
   await page.evaluate(() => updateAchievements(achievementTracker.secret('cube')));
   expect(await page.evaluate(() => window.awardSounds.length)).toBe(7);
-  await expect(page.locator('.achievement-confetti')).toHaveCount(0, { timeout: 6500 });
+  await page.clock.fastForward(5000);
+  await expect(page.locator('.achievement-confetti')).toHaveCount(0);
+  await page.clock.resume();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await leaveFullscreen(page);
   await page.locator('#sound').click();
@@ -359,6 +363,7 @@ test('all achievement tiers celebrate immediately, hold confetti four seconds, t
 });
 
 test('five actual clean Boss Crush wins earn crystal and unfinished rounds reset the saved streak', async ({ page }) => {
+  test.setTimeout(180000); // Seven separate loads initialize the Python runtime.
   let instantWin = true;
   await page.route('**/python/bridge.py', async route => {
     const response = await route.fetch();

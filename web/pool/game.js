@@ -17,8 +17,13 @@
   notes.forEach((note,i)=>sound(note,.19,kind==='foul'?.09:.075,i*.075));
   calloutTimer=setTimeout(()=>{el.hidden=true;},1500);
  }
- function enableAudio(){audio ||= new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});}
- function start(mode='bot'){clearCallout();enableAudio();game=new Table(mode);botWait=0;cloudRun=game.mode==='bot'?globalThis.PoolProgress?.begin():null;active=true;paused=false;effects=[];angle=0;$('cover').hidden=true;$('pause').textContent='Pause';$('status').textContent=game.practice?'Solo practice · no bot, no timer.':game.mode==='local'?'Player 1 breaks. Share this device with Player 2. Local matches do not rank.':'You are playing Penguin, a computer-controlled bot. You break.';}
+ function enableAudio(){
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)return;
+  audio ||= new Audio();
+  audio.resume().catch(()=>{});
+ }
+ function start(mode='bot'){drag=null;clearCallout();enableAudio();game=new Table(mode);botWait=0;cloudRun=game.mode==='bot'?globalThis.PoolProgress?.begin():null;active=true;paused=false;effects=[];angle=0;$('cover').hidden=true;$('pause').textContent='Pause';$('status').textContent=game.practice?'Solo practice · no bot, no timer.':game.mode==='local'?'Player 1 breaks. Share this device with Player 2. Local matches do not rank.':'You are playing Penguin, a computer-controlled bot. You break.';}
  function finish(){active=false;const won=game.winner===0;callout(game.time>=600&&!game.practice?'TIME’S UP!':game.practice?'TABLE CLEARED!':game.winner===null?'DRAW!':game.mode==='local'?'PLAYER '+(game.winner+1)+' WINS!':won?'RACK WON!':'RACK LOST!',game.message,game.time>=600&&!game.practice?'time':game.practice||won||game.mode==='local'?'win':'foul');$('cover').hidden=false;$('cover').innerHTML='<p class="eyebrow">RACK COMPLETE</p><h2>'+(game.practice?'Practice complete!':game.winner===null?'A frosty draw!':game.playerName(game.winner)+' wins! 🐧')+'</h2><p>'+game.message+'</p><p>'+game.shots+' shots · '+game.scratches+' scratches</p><button id="again">Rack the ice again ↗</button>';$('again').onclick=()=>start(game.mode);if(game.mode==='bot'){records.unshift({score:won?1:0,shots:game.shots});records=records.slice(0,5);try{localStorage.setItem('microgame.penguin-pool.matches',JSON.stringify(records));}catch{}showRecords();globalThis.PoolProgress?.finish(cloudRun,won);}}
  const humanTurn=()=>game.mode!=='bot'||game.turn===0;
  function performShot(shot){if(!active||paused||!humanTurn()||shot.turn!==game.turn)return;if(game.shoot(shot.angle,shot.power,Number($('call-ball').value),Number($('call-pocket').value))){$('status').textContent='Watch the angles…';sound(48,.08,.18);}}
@@ -30,18 +35,23 @@
  if(best)game.shoot(best.angle+(Math.random()-.5)*.018,best.power,best.id,best.pocket);else{const id=game.legalBalls()[0],b=game.balls.find(b=>b.id===id);if(b)game.shoot(Math.atan2(b.y-game.cue.y,b.x-game.cue.x),.55,id,0);}
  }
  function calls(){const legal=game.legalBalls(),values=[...$('call-ball').options].map(o=>Number(o.value));if(legal.join()!==values.join()){const old=+$('call-ball').value;$('call-ball').replaceChildren(...legal.map(id=>{const option=document.createElement('option');option.value=id;option.textContent='Ball '+id;return option;}));if(legal.includes(old))$('call-ball').value=old;}$('turn').textContent=game.playerName(game.turn)+' · '+(game.groups[game.turn]||'open table');}
- function pause(){if(!active||$('confirm').open)return;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';$('status').textContent=paused?'Table paused.':'Aim your next shot.';}
+ function pause(){if(!active||$('confirm').open)return;drag=null;paused=!paused;$('pause').textContent=paused?'Resume':'Pause';$('status').textContent=paused?'Table paused.':'Aim your next shot.';}
  $('start').onclick=()=>start();$('practice').onclick=()=>start('practice');$('local-play').onclick=()=>start('local');$('shoot').onclick=()=>shoot();$('pause').onclick=pause;
  let wasPaused=false;
- $('new').onclick=()=>{if(!active){start();return;}wasPaused=paused;paused=true;$('mode').value=game.mode;$('confirm').showModal();};
+ $('new').onclick=()=>{
+  drag=null;wasPaused=paused;paused=true;
+  $('confirm').querySelector('p').textContent=active?'Your current table is paused. Starting over discards this score.':'Choose how to play your next rack.';
+  $('cancel').textContent=active?'Keep playing':'Cancel';
+  $('mode').value=game.mode;$('confirm').showModal();
+ };
  $('cancel').onclick=()=>$('confirm').close();$('restart').onclick=()=>{wasPaused=false;$('confirm').close();start($('mode').value);};
  $('confirm').addEventListener('close',()=>{paused=wasPaused;});
  $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen();}catch{$('status').textContent='Full screen is unavailable in this browser. Rotate your phone for a wider table.';}};
  $('sound').onclick=()=>{enableAudio();muted=!muted;$('sound').textContent=muted?'♫ Sound off':'♫ Sound on';};
  function point(e){const b=canvas.getBoundingClientRect();return{x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height};}
- canvas.onpointerdown=e=>{canvas.focus({preventScroll:true});if(!active||paused||!humanTurn()||game.moving)return;const pos=point(e);if(game.ballInHand){game.placeCue(pos.x,pos.y);$('status').textContent=game.ballInHand?'Choose clear ice for the cue ball.':'Cue ball placed. Aim your shot.';return;}if(!game.cue)return;e.preventDefault();if(Math.hypot(pos.x-game.cue.x,pos.y-game.cue.y)>25)angle=Math.atan2(pos.y-game.cue.y,pos.x-game.cue.x);drag={...pos,angle,id:e.pointerId};canvas.setPointerCapture(e.pointerId);};
+ canvas.onpointerdown=e=>{canvas.focus({preventScroll:true});if(drag||!active||paused||!humanTurn()||game.moving)return;const pos=point(e);if(game.ballInHand){game.placeCue(pos.x,pos.y);$('status').textContent=game.ballInHand?'Choose clear ice for the cue ball.':'Cue ball placed. Aim your shot.';return;}if(!game.cue)return;e.preventDefault();if(Math.hypot(pos.x-game.cue.x,pos.y-game.cue.y)>25)angle=Math.atan2(pos.y-game.cue.y,pos.x-game.cue.x);drag={...pos,angle,id:e.pointerId};canvas.setPointerCapture(e.pointerId);};
  canvas.onpointermove=e=>{if(!active||paused||!humanTurn()||game.moving||!game.cue)return;const pos=point(e);if(drag&&drag.id===e.pointerId){const pull=(drag.x-pos.x)*Math.cos(drag.angle)+(drag.y-pos.y)*Math.sin(drag.angle);$('power').value=Math.max(10,Math.min(100,10+pull/2));angle=drag.angle;$('status').textContent='Power '+$('power').value+'% · release to shoot';}else if(e.pointerType==='mouse')angle=Math.atan2(pos.y-game.cue.y,pos.x-game.cue.x);};
- canvas.onpointerup=e=>{if(drag?.id===e.pointerId){drag=null;shoot();}};canvas.onpointercancel=()=>drag=null;window.addEventListener('blur',()=>drag=null);
+ canvas.onpointerup=e=>{if(drag?.id===e.pointerId){drag=null;shoot();}};canvas.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null;};window.addEventListener('blur',()=>drag=null);
  document.addEventListener('keydown',e=>{if(e.target.matches('input,button,select')||$('confirm').open)return;if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft')angle-=.035;if(e.key==='ArrowRight')angle+=.035;if(e.key===' ')shoot();if(e.key.toLowerCase()==='p')pause();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused)pause();});
  function ball(b){ctx.save();ctx.translate(b.x,b.y);ctx.shadowColor='#001b26aa';ctx.shadowBlur=8;ctx.shadowOffsetY=5;const g=ctx.createRadialGradient(-4,-5,1,0,0,15);g.addColorStop(0,'#fff');g.addColorStop(.25,'#d8f7ff');g.addColorStop(.48,colors[b.id]);g.addColorStop(1,b.id===0?'#a6baba':'#172531');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle='#ecffffa0';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(-8,-4);ctx.lineTo(-2,-8);ctx.lineTo(5,-2);ctx.lineTo(9,0);ctx.stroke();if(b.id>8){ctx.strokeStyle='#f7eee2';ctx.lineWidth=6;ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.stroke();}if(b.id){ctx.fillStyle='#f8f0dd';ctx.beginPath();ctx.arc(0,0,5.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#172531';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.fillText(b.id,0,2.5);}ctx.restore();}
@@ -67,6 +77,6 @@
  effects.forEach(p=>{p.life-=dt;p.y-=dt*15;});effects=effects.filter(p=>p.life>0);if(game.over)finish();}
  calls();$('score').textContent=game.groups[0]||'Open';$('shots').textContent=game.shots;$('potted').textContent=(15-game.balls.filter(b=>b.id).length)+' / 15';const t=game.practice?game.time:Math.max(0,600-game.time);$('time').textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');$('shoot').disabled=!active||paused||game.moving||!humanTurn()||game.ballInHand;draw();requestAnimationFrame(frame);}
  globalThis.Pool={start,get game(){return game;},get paused(){return paused;},shoot(a,p){angle=a;shoot(p);},trophy,
- beginCapture(){enableAudio();const c=document.createElement('canvas');c.width=1000;c.height=650;record={canvas:c,ctx:c.getContext('2d'),audio:audio.createMediaStreamDestination()};const stream=c.captureStream(30);record.audio.stream.getAudioTracks().forEach(t=>stream.addTrack(t));return stream;},caption(text){if(record)record.caption=text;},endCapture(){record=null;}};
+ beginCapture(){enableAudio();const c=document.createElement('canvas');c.width=1000;c.height=650;record={canvas:c,ctx:c.getContext('2d'),audio:audio?.createMediaStreamDestination?.()};const stream=c.captureStream(30);record.audio?.stream.getAudioTracks().forEach(t=>stream.addTrack(t));return stream;},caption(text){if(record)record.caption=text;},endCapture(){record=null;}};
  requestAnimationFrame(frame);
 })();

@@ -2005,7 +2005,15 @@ const ArcadeMusic = (() => {
       if(buffer&&typeof buffer.then==='function'){
         const track=this.track,theme=this.theme;
         if(this.loadingTrack!==track){this.loadingTrack=track;this.loadError=null;this.onPlaybackChange?.();
-          buffer.then(()=>{if(this.loadingTrack===track)this.loadingTrack=null;if(this.track===track&&this.theme===theme&&this.playing&&!this.current)this.start();this.onPlaybackChange?.();},error=>{if(this.track===track){this.loadingTrack=null;this.loadError=error.message;this.onPlaybackChange?.();}});
+          buffer.then(()=>{
+            if(this.loadingTrack===track)this.loadingTrack=null;
+            if(this.track===track&&this.theme===theme&&this.playing&&!this.current)this.start();
+            this.onPlaybackChange?.();
+          },error=>{
+            if(this.loadingTrack===track)this.loadingTrack=null;
+            if(this.track===track)this.loadError=error.message;
+            this.onPlaybackChange?.();
+          });
         }return;
       }
       this.loadingTrack=null;this.loadError=null;

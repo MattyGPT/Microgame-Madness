@@ -324,6 +324,19 @@ class BrowserAdapterTests(unittest.TestCase):
 
 
 class PackagingTests(unittest.TestCase):
+    def test_packaging_failure_keeps_the_served_preview_intact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "dist"
+            output.mkdir()
+            (output / "index.html").write_text("Working arcade")
+            (output / "app.js").write_text("working()")
+            with patch("scripts.build_web.OUTPUT", output), patch(
+                "scripts.build_web.shutil.copy2", side_effect=OSError("asset unavailable")
+            ), self.assertRaises(OSError):
+                build()
+            self.assertEqual((output / "index.html").read_text(), "Working arcade")
+            self.assertEqual((output / "app.js").read_text(), "working()")
+
     def test_changed_client_uses_a_new_url_instead_of_a_cached_old_script(self):
         source = Path(__file__).parent
         with tempfile.TemporaryDirectory() as directory:

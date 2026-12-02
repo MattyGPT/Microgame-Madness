@@ -13,11 +13,18 @@
   return `<p class="news-body">${esc(before.trim())}</p><figure class="news-video"><video controls playsinline preload="metadata" src="${esc(video[0])}" poster="${esc(video[0].replace('.mp4','.jpg'))}" aria-label="Gameplay preview"></video><figcaption>Gameplay sneak peek · <a href="${esc(video[0])}" target="_blank" rel="noopener">Open video ↗</a></figcaption></figure><p class="news-body">${esc(after.trim())}</p>`;
  }
  function session(){return typeof accountApp!=='undefined'?accountApp?.session:null;}
- function signedInUser(){const user=session()?.snapshot()?.user;return user&&!user.is_anonymous?user:null;}
+ function signedInUser(){
+  const state=session()?.snapshot();
+  return state?.user&&!state.user.is_anonymous&&!state.requiresSignIn?state.user:null;
+ }
  function key(){return 'microgame.news.seen.'+(signedInUser()?.id||'guest');}
  function seen(){if(readOwner!==key()){readOwner=key();read=new Set();}try{return new Set([...JSON.parse(localStorage.getItem(key())||'[]'),...read]);}catch{return read;}}
  async function rpc(name,body={}) {
-  config ||= await fetch('./leaderboard-config.json').then(r=>r.json());
+  if(!config){
+   const current=await fetch('./leaderboard-config.json',{cache:'no-store'}).then(r=>r.json());
+   if(!current.url||!current.key)throw Error('News is waiting for the server connection. Please refresh.');
+   config=current;
+  }
   const headers={'Content-Type':'application/json',apikey:config.key};
   if(signedInUser())headers.Authorization='Bearer '+await session().token();
   const r=await fetch(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
@@ -25,6 +32,13 @@
   return r.json();
  }
  async function localAdmin(body){const r=await fetch('/__news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error);return data;}
+ async function loadFeed(){
+  try{return await rpc('news_feed');}
+  catch(error){
+   if(!['localhost','127.0.0.1'].includes(location.hostname))throw error;
+   try{return await localAdmin({action:'publicFeed'});}catch{throw error;}
+  }
+ }
  async function admin(body){
   if(!localModerator&&teamMember)return rpc('news_team',{action:body.action,target:body.id||null,title:body.title||null,body:body.body||null});
   return localAdmin(body);
@@ -32,8 +46,10 @@
  async function permissions(){
   const gen=++permissionsGen, owner=key(), previous=moderator;
   if(['localhost','127.0.0.1'].includes(location.hostname)){
-   try{localModerator=(await localAdmin({action:'status'})).moderator===true;}catch{localModerator=false;}
+   let available=false;
+   try{available=(await localAdmin({action:'status'})).moderator===true;}catch{}
    if(gen!==permissionsGen||owner!==key())return;
+   localModerator=available;
   }
   const user=signedInUser();
   if(!user){teamMember=false;}
@@ -58,7 +74,7 @@
  let subscribed=null,feedIdentity=key();
  function watchIdentity(){
   const current=session();
-  if(current&&current!==subscribed){subscribed=current;current.subscribe(()=>{const changed=feedIdentity!==key()||Boolean(current.snapshot()?.requiresSignIn);if(changed){if(popup.open){suppressCloseRefresh=true;popup.close();}feedIdentity=key();feedCache=null;posts=[];badge();teamMember=false;moderator=localModerator;window.dispatchEvent(new CustomEvent('news-access',{detail:{allowed:moderator,identityChanged:true}}));refresh();permissions();}});}
+  if(current&&current!==subscribed){subscribed=current;current.subscribe(()=>{const changed=feedIdentity!==key();if(changed){if(popup.open){suppressCloseRefresh=true;popup.close();}feedIdentity=key();feedCache=null;posts=[];badge();teamMember=false;moderator=localModerator;window.dispatchEvent(new CustomEvent('news-access',{detail:{allowed:moderator,identityChanged:true}}));refresh();permissions();}});}
   if(!document.hidden)permissions();
  }
  function badge(){const news=posts.filter(p=>!p.seen&&!seen().has(p.id)).length,suggestions=(feedCache?.comments||[]).reduce((n,c)=>n+(Number(c.unread_count)||0),0),total=news+suggestions;
@@ -112,15 +128,33 @@
  async function refresh(useCache=false){
   const gen=++refreshGen;
   try{
-   const owner=key(),data=useCache===true&&feedCache?feedCache:await rpc('news_feed');if(gen!==refreshGen||owner!==key())return;feedCache=data;posts=data.posts;badge();
+   const owner=key();
+   let data=feedCache,refreshError='';
+   if(useCache!==true||!data){
+    try{data=await loadFeed();useCache=false;}
+    catch(error){
+     if(!data)throw error;
+     useCache=true;refreshError='Could not refresh. Showing the last loaded feed.';
+    }
+   }
+   if(gen!==refreshGen||owner!==key())return;feedCache=data;posts=data.posts;badge();
    if(useCache!==true)$('news-updated').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
    const query=$('news-search').value.trim().toLowerCase(),filter=$('news-filter').value;
    const rows=(tab==='posts'?posts:data.comments).filter(row=>[row.title,row.body,row.name,row.author_label].some(text=>String(text||'').toLowerCase().includes(query))).filter(row=>filter==='unread'&&tab==='posts'?!row.seen&&!seen().has(row.id):filter==='creator'&&tab==='suggestions'?row.creator_liked:true).slice().sort((a,b)=>$('news-sort').value==='popular'?(b.likes||0)-(a.likes||0)||Date.parse(b.created_at)-Date.parse(a.created_at):Date.parse(b.created_at)-Date.parse(a.created_at));
    $('news-results').textContent=`${rows.length} ${tab==='posts'?'updates':'ideas'} · Latest 100 on the board`;
    $('news-list').setAttribute('aria-labelledby','news-'+tab);
    let localLikes=new Set();
-   if(localModerator&&tab==='suggestions'){if(useCache!==true){const fetched=new Set((await localAdmin({action:'suggestionLikes'})).map(row=>row.comment));if(gen!==refreshGen||owner!==key())return;localLikeCache=fetched;}localLikes=localLikeCache;}
-   $('news-reward').hidden=tab!=='suggestions';
+   if(localModerator&&tab==='suggestions'){
+    if(useCache!==true){
+     try{
+      const likes=await localAdmin({action:'suggestionLikes'});
+      if(gen!==refreshGen||owner!==key())return;
+      localLikeCache=new Set(likes.map(row=>row.comment));
+     }catch{/* The public suggestions remain readable with the last known creator likes. */}
+    }
+    localLikes=localLikeCache;
+   }
+   $('news-reward').hidden=tab!=='suggestions'||(!data.reward&&Boolean(signedInUser()));
    $('news-reward-art').innerHTML=art('news_anchor');$('news-reward-progress').value=data.reward?.earned?10:Math.min(10,data.reward?.approved||0);
    $('news-reward-copy').textContent=data.reward?.earned?'Front-Page Thinker achievement earned · Empyrorite News Cubie unlocked!':`Empyrorite News Cubie · ${data.reward?.approved||0}/10 suggestions liked by Nate or Aidan. Each suggestion counts once. Sign in to save your reward.`;
    if(useCache!==true&&data.reward&&signedInUser()&&typeof accountApp!=='undefined'&&(data.reward.earned?(!saved.shop.owned.includes('news_anchor')||!saved.achievements.unlocked.news_ideas_10):saved.achievements.stats.creatorApprovedIdeas!==Number(data.reward.approved))){
@@ -131,7 +165,7 @@
    $('news-list').innerHTML=tab==='posts'?rows.map(p=>`<article class="news-entry ${p.author_label==='Aidan, the gametester'?'news-fire':'news-galaxy'}" data-post="${esc(p.id)}"><p class="eyebrow">${esc(p.author_label||'Nate, the creator')} · ${esc(new Date(p.created_at).toLocaleDateString())}</p><h3>${esc(p.title)}</h3>${postBody(p.body)}<button data-like="${esc(p.id)}" aria-pressed="${Boolean(localModerator?p.local_liked:p.liked)}">${(localModerator?p.local_liked:p.liked)?'♥ Liked':'♡ Like'} · ${Number(p.likes)||0}</button>${discussionButton('post',p.id,p.comment_count)}${moderator?` <button data-delete-post="${esc(p.id)}">Delete post</button>`:''}</article>`).join('')||'<p class="news-empty">Fresh from the arcade, soon.<br>Updates and bug fixes will appear here.</p>':
    rows.map(c=>`<article class="news-entry news-suggestion"><header class="news-author"><span class="news-avatar">${art(c.cubie)}</span><div><strong>${esc(c.name)}</strong><div>${(c.medals||[]).map(m=>`${['','🥇','🥈','🥉'][m.place]||''} ${esc(m.game)}`).join(' · ')}</div><small>${esc(new Date(c.created_at).toLocaleString())}</small></div></header><p class="news-body">${esc(c.body)}</p><button data-suggestion-like="${esc(c.id)}" aria-pressed="${Boolean(localModerator?localLikes.has(c.id):c.liked)}">${(localModerator?localLikes.has(c.id):c.liked)?'♥ Liked':'♡ Like'} · ${Number(c.likes)||0}</button>${creatorLikes(c)} ${moderator?`<button data-delete="${esc(c.id)}">Delete for everyone</button> <button data-block="${esc(c.id)}">Block commenting</button>`:''}${discussionButton('suggestion',c.id,c.replies?.length,c.unread_count)}</article>`).join('')||'<p class="news-empty">What should we make next?<br>Be the first to share an idea.</p>';
    if(!rows.length&&(query||filter!=='all'))$('news-list').innerHTML='<p class="news-empty">No matches yet. Try another search or choose Everything.</p>';
-   $('news-status').textContent='';observe();musicState();
+   $('news-status').textContent=refreshError;observe();musicState();
   }catch(e){if(gen===refreshGen)$('news-status').textContent=e.message;}
  }
  async function act(fn){if(busy)return;busy=true;try{await fn();}catch(e){$('news-status').textContent=e.message;}finally{busy=false;}}

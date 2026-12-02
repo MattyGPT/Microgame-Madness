@@ -134,15 +134,17 @@ const Usage = (() => {
           signal: AbortSignal.timeout(8000),
           keepalive: true,
         });
+        if (!this.enabled) return;
         if (!response.ok) this.requeue(events);
         else if (this.buffer.length) this.schedule();
-      } catch { this.requeue(events); }
+      } catch { if (this.enabled) this.requeue(events); }
     }
     requeue(events) {
       this.buffer.unshift(...events);
       if (this.buffer.length > MAX_BUFFER) this.buffer.length = MAX_BUFFER;
     }
     close() {
+      this.enabled = false;
       this.unsubscribe?.();
       this.unsubscribe = null;
       this.events?.removeEventListener?.("pagehide", this.onHide);

@@ -23,6 +23,7 @@ test('switching tests, hidden tabs, timeouts and silent starts never leave music
  await page.locator('[data-game="shop"]').click();expect(await page.evaluate(()=>coinDropGame.nanoMusic.playing)).toBe(false);
 });
 test('every score renders real, finite, distinct PCM audio',async({page})=>{
+ test.setTimeout(240000); // Render all 3,000 soundtracks in the browser.
  const results=await page.evaluate(async()=>{
    const out=[];
    for(const game of CoinDrop.nanogames){const song=CoinDropNanoMusic.score(game),ctx=new OfflineAudioContext(1,Math.ceil((song.duration+1)*16000),16000),gain=ctx.createGain();gain.gain.value=.12;gain.connect(ctx.destination);

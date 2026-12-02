@@ -23,6 +23,10 @@ export const server=http.createServer(async(req,res)=>{
    const chunks=[];let size=0;for await(const chunk of req){const buf=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=buf.length;if(size>12000)throw Error('Too large');chunks.push(buf);}
    const b=JSON.parse(Buffer.concat(chunks).toString('utf8'));let result;
    if(b.action==='status')result={moderator:true,label:'Nate, the creator'};
+   else if(b.action==='publicFeed'){
+    const rows=await query('select public.news_feed() as feed');
+    result={posts:rows[0].feed.posts,comments:rows[0].feed.comments};
+   }
    else if(b.action==='discussion'){
     const operation=['list','create','like','delete'].includes(b.operation)?b.operation:'invalid';
     if(operation==='create'&&(typeof b.body!=='string'||b.body.length>1000))throw Error('Invalid comment');

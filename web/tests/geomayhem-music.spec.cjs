@@ -3,6 +3,7 @@ const { test, expect, openGame } = require('./fixtures/game.cjs');
 test.use({ deterministicMusic: true });
 
 test('each arena plays its own looping theme; pause, mute, exit and jukebox preserve playback controls', async ({ page }) => {
+  test.slow(); // Exercise all twenty soundtracks in one browser session.
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {

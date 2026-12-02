@@ -609,3 +609,21 @@ test('new arcade song is available in shuffle and jukebox; Impossible remixes Cr
   const a = compose('dodge_impossible', 8000), b = compose('boss_impossible', 8000);
   assert.notEqual(a.length, b.length);
 });
+
+test('returning to a jukebox track retries a load that failed after leaving it', async () => {
+  const player = new Player(context());
+  const theme = 'jukebox:tearesseract_prelude';
+  const first = Promise.withResolvers();
+  const retry = Promise.withResolvers();
+  player.buffer = () => first.promise;
+  player.setState({ theme, playing: true });
+  player.setState({ theme: 'arcade', playing: false });
+  first.reject(new Error('offline'));
+  await first.promise.catch(() => {});
+  player.buffer = () => retry.promise;
+  player.setState({ theme, playing: true });
+  player.buffer = () => ({ duration: 60 });
+  retry.resolve();
+  await retry.promise;
+  assert.equal(player.current?.track, 'tearesseract_prelude');
+});

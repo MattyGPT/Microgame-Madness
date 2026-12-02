@@ -188,3 +188,34 @@ test('unrelated pending progress does not block a purchase using confirmed funds
  t.after(()=>{if(previous)Object.defineProperty(global.navigator,'onLine',previous);else delete global.navigator.onLine;});
  await app.purchase('shop_dbth');assert.deepEqual(profile.shop.owned,['shop_dbth']);
 });
+
+test('a reload recovers a completed round exactly once even if the queued write never ran', async t => {
+  const storage = Object.create({
+    getItem(key) { return this[key]; },
+    setItem(key, value) { this[key] = value; },
+    removeItem(key) { delete this[key]; },
+  });
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { value: storage, configurable: true });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous);
+    else delete globalThis.sessionStorage;
+  });
+  const app = Object.create(App.prototype);
+  const state = { owner: 'guest', streamId: 'this-tab', profile: { runs: {} } };
+  const writes = [];
+  app.controller = { ...state, state: () => state, enqueue: async (kind, payload, options) => {
+    writes.push([kind, options.runId]);
+    state.profile.runs[options.runId] = { finished: kind === 'run.finish' };
+  } };
+  app.currentRun = { id: 'round', difficulty: 'mean', mode: 'boss', startedAt: 100 };
+  app.enqueue = () => new Promise(() => {});
+  app.finish({ mode: 'boss', over: true, won: true }, 'win', 200);
+  const [key] = Object.keys(storage);
+  const receipt = storage.getItem(key);
+  await app.restoreFinishedRuns();
+  storage.setItem(key, receipt); // Reload again after commit, before cleanup.
+  await app.restoreFinishedRuns();
+  assert.deepEqual(writes, [['run.start', 'round'], ['run.finish', 'round']]);
+  assert.deepEqual(Object.keys(storage), []);
+});
