@@ -212,10 +212,12 @@ test('GRAVITRON unlock persists and keyboard and touch teleport immediately', as
 
 test('Railgun Array gives 0.72 seconds of warning and the cinematic theme stays resumable', async ({ page }, testInfo) => {
   await unlock(page);
-  await page.waitForFunction(() => Boolean(musicPlayer.current));
+  await page.waitForFunction(() => musicPlayer.current?.track === 'singularity');
   const warning = await page.evaluate(() => {
     const track = musicPlayer.track, duration = musicPlayer.current.source.buffer.duration;
     active = false;
+    // Start the measured fight after audio preparation so no live ticks precede the warning.
+    send('start', { mode: 'singularity', difficulty: 'gravitron' });
     testRuntime.runPython("session.game.begin_attack(0)\nsession.game.update(.719, {'Left'})");
     snapshot = send('tick', { dt: 0, keys: [] });
     render();
