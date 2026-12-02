@@ -7,6 +7,7 @@ test.use({ deterministicMusic: true });
 test('Custom Cubie unlocks, equips, persists, and preserves normal game flow', async ({ page }, testInfo) => {
   await openGame(page);
   const card = page.locator('[data-game="customs"]');
+  await card.hover();
   await expect(card.locator('.cubie-float')).toHaveCSS('animation-name', 'custom-float');
   await expect(card.locator('.cubie-eyes')).toHaveCSS('animation-name', 'mascot-blink');
   await card.click();

@@ -323,6 +323,7 @@ test('ROCKNROY respects mute, visibility and game pause, and can replace a name 
   await page.locator('#sound').click();
   const song = await page.evaluate(() => musicPlayer.oneShot);
   expect(song).toMatch(/^rock_/);
+  await expect.poll(() => page.evaluate(() => musicPlayer.current?.track)).toBe(song);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -333,7 +334,7 @@ test('ROCKNROY respects mute, visibility and game pause, and can replace a name 
     delete document.hidden;
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  expect(await page.evaluate(() => musicPlayer.current.offset)).toBe(offset);
+  await expect.poll(() => page.evaluate(() => musicPlayer.current?.offset)).toBe(offset);
   expect(await page.evaluate(() => musicPlayer.oneShot)).toBe(song);
   await leaveFullscreen(page);
   await page.locator('#sound').click();
