@@ -144,3 +144,42 @@ test('Pocket Maze uses arrow keys, kills on walls and edges, and times out after
    if(action!=='timeout')await expect(page.locator('#cd-status')).toContainText('You lose');
  }
 });
+
+test('world navigation stays in place when a drop clears a world and the next world starts',async({page})=>{
+ const buttons=['#cd-prev','#cd-worlds','#cd-next'].map(id=>page.locator(id));
+ const positions=()=>page.locator('[data-panel="board"]').evaluate(panel=>{
+   const board=panel.getBoundingClientRect();
+   return [...panel.querySelectorAll('.cd-world-nav button')].map(button=>{
+     const box=button.getBoundingClientRect();
+     return [box.left-board.left,box.top-board.top,box.width,box.height].map(Math.round);
+   });
+ });
+ await page.locator('[data-panel="board"]').evaluate(panel=>{panel.style.width='550px';panel.style.maxWidth='100%';});
+ const initial=await positions();
+ for(let i=0;i<2;i++){
+   await expect(buttons[2]).toBeDisabled();
+   await page.locator('#cd-drop').click();
+   for(const clearWorld of [false,true]){
+     const hit=await page.evaluate(clearWorld=>{
+       const game=coinDropGame, coin=game.coins[0], map=CoinDrop.maps[game.p.map];
+       if(clearWorld)game.p.earned[map.id]=map.goal-1;
+       const index=game.pegs.findIndex((peg,i)=>!coin.hits.has(i));
+       const peg=game.pegs[index];
+       coin.x=peg.x+Math.sin(game.clock*1.1+peg.phase)*map.motion;
+       coin.y=peg.y-1;
+       game.update(1/240);
+       return coin.hits.has(index);
+     },clearWorld);
+     expect(hit).toBe(true);
+     expect(await positions()).toEqual(initial);
+   }
+   await expect(buttons[2]).toBeEnabled();
+   expect(await positions()).toEqual(initial);
+   await buttons[2].click();
+   await expect(buttons[0]).toBeEnabled();
+   expect(await positions()).toEqual(initial);
+ }
+ await buttons[0].click();
+ await buttons[1].click();
+ await expect(page.locator('[data-panel="maps"]')).toBeVisible();
+});
