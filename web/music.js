@@ -1853,6 +1853,23 @@ const ArcadeMusic = (() => {
     return samples;
   }
 
+  const scoreScript = typeof document !== "undefined" && document.currentScript?.src;
+
+  function renderScore(track) {
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(scoreScript);
+      worker.onmessage = event => {
+        worker.terminate();
+        resolve(event.data);
+      };
+      worker.onerror = event => {
+        worker.terminate();
+        reject(new Error(event.message || "Could not render the score."));
+      };
+      worker.postMessage(track);
+    });
+  }
+
   class Player {
     constructor(context, destination = context.destination, random = Math.random) {
       this.context = context;
@@ -1902,15 +1919,28 @@ const ArcadeMusic = (() => {
         }
         return this.pendingBuffers.get(theme);
       }
-      if (!this.buffers.has(theme)) {
-        const notes = [];
-        const data = compose(theme, 22050, notes);
-        this.melodyNotes.set(theme, notes.sort((a, b) => a.start - b.start));
-        const buffer = this.context.createBuffer(1, data.length, 22050);
-        buffer.copyToChannel(data, 0);
-        this.buffers.set(theme, buffer);
+      if (this.buffers.has(theme)) return this.buffers.get(theme);
+      if (this.pendingBuffers.has(theme)) return this.pendingBuffers.get(theme);
+      if (scoreScript && typeof Worker !== "undefined") {
+        const pending = renderScore(theme)
+          .then(({samples, notes}) => this.storeScore(theme, samples, notes),
+            () => this.renderScoreLocally(theme))
+          .finally(() => this.pendingBuffers.delete(theme));
+        this.pendingBuffers.set(theme, pending);
+        return pending;
       }
-      return this.buffers.get(theme);
+      return this.renderScoreLocally(theme);
+    }
+    renderScoreLocally(theme) {
+      const notes = [];
+      return this.storeScore(theme, compose(theme, 22050, notes), notes);
+    }
+    storeScore(theme, samples, notes) {
+      const buffer = this.context.createBuffer(1, samples.length, 22050);
+      buffer.copyToChannel(samples, 0);
+      this.buffers.set(theme, buffer);
+      this.melodyNotes.set(theme, notes.sort((a, b) => a.start - b.start));
+      return buffer;
     }
     melodyPulse() {
       if (!this.playing || !this.current || this.context.state === "suspended") return 0;
@@ -1984,7 +2014,7 @@ const ArcadeMusic = (() => {
         this.track = null;
         if (theme === "arcade" && this.interruptedArcade) {
           this.track = this.interruptedArcade.track;
-          this.offset = Math.min(this.interruptedArcade.offset, this.buffer(this.track).duration);
+          this.offset = Math.min(this.interruptedArcade.offset, this.buffers.get(this.track)?.duration ?? 0);
         }
         if (!this.oneShot) this.interruptedArcade = null;
       }
@@ -2003,11 +2033,11 @@ const ArcadeMusic = (() => {
         : this.oneShot || (loopThemes.includes(this.theme) ? this.theme : this.nextTrack());
       const buffer=this.buffer(this.track);
       if(buffer&&typeof buffer.then==='function'){
-        const track=this.track,theme=this.theme;
+        const track=this.track;
         if(this.loadingTrack!==track){this.loadingTrack=track;this.loadError=null;this.onPlaybackChange?.();
           buffer.then(()=>{
             if(this.loadingTrack===track)this.loadingTrack=null;
-            if(this.track===track&&this.theme===theme&&this.playing&&!this.current)this.start();
+            if(this.track===track&&this.playing&&!this.current)this.start();
             this.onPlaybackChange?.();
           },error=>{
             if(this.loadingTrack===track)this.loadingTrack=null;
@@ -2049,3 +2079,11 @@ const ArcadeMusic = (() => {
   return { compose, composeGaster, gasterDuration, Player, geomayhemTracks, tracks, arcadeTracks: tracks, dodgeTracks, bossTracks, rockTracks, pickRockTrack, jukeboxTracks };
 })();
 if (typeof module !== "undefined") module.exports = ArcadeMusic;
+
+if (typeof DedicatedWorkerGlobalScope !== "undefined" && self instanceof DedicatedWorkerGlobalScope) {
+  self.onmessage = ({data: track}) => {
+    const notes = [];
+    const samples = ArcadeMusic.compose(track, 22050, notes);
+    self.postMessage({samples, notes}, [samples.buffer]);
+  };
+}

@@ -31,7 +31,7 @@ test('Chaos guide, health, pause, effects, death and separate score work',async(
   await page.locator('[data-difficulty="chaos"]').click();
   await expect(page.locator('#player-health-value')).toHaveText('8 / 8');
   expect(await page.evaluate(()=>musicPlayer.track)).toBe('chaos_carnival');
-  expect(await page.evaluate(()=>musicPlayer.current.source.loop)).toBe(true);
+  await expect.poll(() => page.evaluate(()=>musicPlayer.current?.source.loop)).toBe(true);
   expect(await page.evaluate(()=>snapshot.bounds)).toEqual([-300,300,-240,240]);
   await page.locator('#pause').click();
   const timer=await page.evaluate(()=>snapshot.regen_in);
@@ -62,7 +62,7 @@ test('Chaos guide, health, pause, effects, death and separate score work',async(
   await page.locator('[data-game="jukebox"]').click();
   await page.locator('[data-difficulty="chaos_carnival"]').click();
   expect(await page.evaluate(()=>musicPlayer.track)).toBe('chaos_carnival');
-  expect(await page.evaluate(()=>musicPlayer.current.source.loop)).toBe(true);
+  await expect.poll(() => page.evaluate(()=>musicPlayer.current?.source.loop)).toBe(true);
   expect(errors).toEqual([]);
 });
 

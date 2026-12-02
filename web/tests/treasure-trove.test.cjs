@@ -29,3 +29,16 @@ test('Treasure Trove theme is playable, finite and available in the jukebox',()=
   const music=require('../music.js');assert.ok(music.jukeboxTracks.some(t=>t.id==='treasure_trove'));assert.ok(!music.arcadeTracks.some(t=>t.id==='treasure_trove'));
   const audio=music.compose('treasure_trove',22050);assert.ok(audio.length>22050*30);assert.ok(audio.every(Number.isFinite));assert.ok(audio.some(value=>Math.abs(value)>.05));assert.ok(audio.every(value=>Math.abs(value)<=1)); // Same renderer used by the game's looping theme and jukebox.
 });
+
+test('every midrange treasure finish has distinct art and is listed by price within its slot',()=>{
+ const {treasureColors}=require('../shop.js'),{chest}=require('../treasure-trove.js');
+ for(const slot of ['treasureChest','treasureDiamond']){
+  const items=treasureColors.filter(item=>item.slot===slot);
+  assert.equal(items.length,25);
+  assert.deepEqual(items.map(item=>item.price),items.map(item=>item.price).sort((a,b)=>a-b));
+  const materials=items.filter(item=>item.material);
+  const artwork=materials.map(item=>slot==='treasureChest'?chest(item.material):chest('',item.material));
+  assert.equal(new Set(artwork).size,materials.length);
+  assert.ok(artwork.every(svg=>svg!==chest()));
+ }
+});

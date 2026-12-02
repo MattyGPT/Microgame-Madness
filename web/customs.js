@@ -693,6 +693,12 @@ const CubieCustoms = (() => {
     '<path d="M20 82h80v12q0 14-14 14H34q-14 0-14-14Z" fill="#152233"/><path d="m44 82 16 26 16-26" fill="#fff8e6"/><path d="m40 82-8 9 11 4-5 4 20 9-10-26m32 0 8 9-11 4 5 4-20 9 10-26" fill="#43556f" stroke="#bed7ee" stroke-width=".7"/><path d="m60 87-8-4v9l8-4 8 4v-9Z" fill="#101923"/><circle cx="60" cy="97" r="1.4" fill="#172131"/><path d="m80 96 4-5 4 5" fill="#d9b6ff"/><path d="M24 39v25" stroke="#efffd1" stroke-width="2" stroke-linecap="round"/>', square,
     {tier:"empyrorite",serverReward:true,flavor:"Ten bright ideas, approved by the creators. Live from Cubie’s desk!"});
   catalog.push(...expansion.catalog);
+  add("shop_moonveil", "Moonveil Moth Cubie", null, "#79d9cd",
+    '<path d="M67 58l5-9 5 8-5 8Z" fill="#d7f7d6" stroke="#d8bb86"/><path d="m72 49 5 8-5 8Z" fill="#7ab6c9"/>', square,
+    { price: 7500, tier: "empyrorite", portrait: moonveilPortrait, flavor: "Carries the moon home between two panes of sea glass." });
+  add("shop_solstice", "Solstice Sovereign Cubie", null, "#f2bc72",
+    '<path d="M71 48l6-8 5 6-6 9Z" fill="#ed6965" stroke="#fff1ad"/><path d="m77 40 5 6-6 9Z" fill="#9b3356"/>', square,
+    { price: 10000, tier: "empyrorite", portrait: solsticePortrait, flavor: "Turns the sun dial by one tooth, and a new morning begins." });
   // Code grants are permanent; the achievement remains an independent unlock.
   const testerCodeActive = false;
   const redeemTesterCode = name => testerCodeActive && typeof name === "string"
@@ -2106,7 +2112,140 @@ const CubieCustoms = (() => {
     const body=item.id==='shop_disco'?`<defs><clipPath id="${uid}"><circle cx="74" cy="74" r="55"/></clipPath><radialGradient id="${uid}-light" cx=".3" cy=".2"><stop stop-color="#fff" stop-opacity=".65"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#172c50" stop-opacity=".6"/></radialGradient></defs><g clip-path="url(#${uid})">${tiles}</g><circle cx="74" cy="74" r="55" fill="url(#${uid}-light)" stroke="#e3efff" stroke-width="2"/>`:`<path d="M20 36 61 16 126 33 86 56Z" fill="#f4cd72"/><path d="M86 56 126 33v70l-40 25Z" fill="#e47c83"/><path d="M20 36 86 56v72l-66-22Z" fill="#83caac"/><path d="m42 26 65 18m-44-27 43 16M42 43v70m22-63v70M20 60l66 21m-66 3 66 21m14-58v72m13-80v72M86 80l40-25m-40 49 40-25" stroke="#24354a" stroke-width="3"/>`;
     return `<svg class="cubie-thumbnail" data-custom="${item.id}" viewBox="0 0 145 145" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}<g fill="#1c2b40"><rect x="45" y="62" width="10" height="16" rx="3"/><rect x="85" y="62" width="10" height="16" rx="3"/></g><path d="M56 91q15 15 30 0" fill="none" stroke="#1c2b40" stroke-width="5" stroke-linecap="round"/></svg>`;
   }
+  function moonveilPortrait(uid, item) {
+    const outline = 'M57 76C45 48 27 34 6 27Q3 48 14 66L9 68Q19 84 36 86Q14 97 17 112Q26 121 40 106Q35 121 25 136Q48 131 55 102Z';
+    const antenna = `<g stroke-linejoin="round">
+      <path d="M56 54Q54 33 34 17Q44 19 50 28L47 19Q55 25 56 37L58 29Q61 38 56 54Z" fill="url(#${uid}-plume)" stroke="#d9ebcd" stroke-width=".8"/>
+      <path d="M55 51Q52 32 36 19m17 22-10-7m8 1-11-9m14 18 3-8" fill="none" stroke="#5b6486" stroke-width="1.2" stroke-linecap="round"/>
+    </g>`;
+    const wing = `<path d="${outline}" fill="url(#${uid}-glass)" stroke="#bbefde" stroke-width="1.5"/>
+      <g clip-path="url(#${uid}-wing-cut)">
+        <path d="M4 31Q12 51 34 58T61 78L55 67Q42 49 24 43T4 31Z" fill="url(#${uid}-opal)"/>
+        <path d="M13 108Q31 108 43 88L55 84Q44 117 19 124Z" fill="url(#${uid}-opal)"/>
+        <path class="moonveil-reflection" d="M-31 18h7l64 120H26Zm11 0h3l64 120h-6Z" fill="#e0ffff" opacity=".32"/>
+      </g>
+      <path d="M7 29Q23 55 54 76L17 66ZM18 111L51 86L37 104Z" fill="#b2ffe8" opacity=".45"/>
+      <path d="M8 30L25 65L53 78M14 66L25 65L37 85M25 65L18 45M18 111L37 85L50 86M26 134Q43 113 45 102" fill="none" stroke="#253b65" stroke-width="1.5"/>
+      <path d="M8 31Q10 47 14 54T22 65Q26 70 34 74M12 70Q20 83 37 83M18 109Q27 115 39 99M28 131Q40 120 46 105" fill="none" stroke="#254660" stroke-width="3.3"/>
+      <path d="M8 31Q10 47 14 54T22 65Q26 70 34 74M12 70Q20 83 37 83M18 109Q27 115 39 99M28 131Q40 120 46 105" fill="none" stroke="#e7e8b8" stroke-width="1.55" stroke-linecap="round" stroke-dasharray=".6 3.2"/>
+      <path d="M11 34Q19 36 27 44Q18 44 11 34Zm21 15 8 6-2 3-6-9ZM21 106l6-5-2 6Z" fill="#f5ebdc" opacity=".67"/>
+      <path d="M18 52Q30 50 36 64Q23 66 18 52Z" fill="#162d56" stroke="#ffe8ae"/>
+      <path d="M21 53Q28 53 33 62Q25 62 21 53Z" fill="url(#${uid}-opal)"/>
+      <circle cx="27" cy="58" r="2.1" fill="#284366"/><circle cx="26.4" cy="57" r="1" fill="#fffadd"/>
+      <path d="M20 98q6-8 14-9-2 11-11 15Z" fill="#253c65" stroke="#88e2cb"/>
+      <path d="M24 100q4-6 7-7-1 5-7 7Z" fill="#eab6f6"/>
+      <path d="M9 33q3 10 9 15m-5 22q3 6 10 9m7 46 8-15" fill="none" stroke="#fff9d1" stroke-linecap="round" opacity=".8"/>
+      <path d="M14 75l4 1m3 2 4 1m-3 24 3-3" fill="none" stroke="#faffdf" stroke-width="1.7" stroke-linecap="round"/>`;
+    return `<defs>
+      <linearGradient id="${uid}-plume" x2=".75" y2=".9"><stop stop-color="#f9edd3"/><stop offset=".35" stop-color="#d5b9e7"/><stop offset=".66" stop-color="#75c7cc"/><stop offset="1" stop-color="#3a466e"/></linearGradient>
+      <radialGradient id="${uid}-iris" cx=".36" cy=".23" r=".8"><stop stop-color="#f5fff0"/><stop offset=".38" stop-color="#aef7dc"/><stop offset=".75" stop-color="#58c1c7"/><stop offset="1" stop-color="#7779b6"/></radialGradient>
+      <clipPath id="${uid}-wing-cut"><path d="${outline}"/></clipPath>
+      <linearGradient id="${uid}-opal" x2=".9" y2=".6"><stop stop-color="#ffdcff"/><stop offset=".3" stop-color="#be9eff"/><stop offset=".55" stop-color="#79f3e6"/><stop offset=".82" stop-color="#f3ffe1"/><stop offset="1" stop-color="#84b2ec"/></linearGradient>
+      <radialGradient id="${uid}-moonlight"><stop stop-color="#b3fff2" stop-opacity=".38"/><stop offset=".5" stop-color="#78bfd5" stop-opacity=".12"/><stop offset="1" stop-color="#8791ef" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${uid}-glass" x2=".7" y2="1"><stop stop-color="#ecffcf"/><stop offset=".26" stop-color="#72e1d8"/><stop offset=".52" stop-color="#5765b1"/><stop offset=".76" stop-color="#c29ce8"/><stop offset="1" stop-color="#254272"/></linearGradient>
+      <linearGradient id="${uid}-velvet" x2=".5" y2="1"><stop stop-color="#546790"/><stop offset=".38" stop-color="#243858"/><stop offset="1" stop-color="#0e1e38"/></linearGradient>
+    </defs>
+    <ellipse cx="71" cy="69" rx="69" ry="63" fill="url(#${uid}-moonlight)"/>
+    <g class="moonveil-dust" fill="#c6fff2"><circle cx="16" cy="89" r="1.2"/><circle cx="31" cy="23" r=".8"/><circle cx="109" cy="111" r="1.2"/><circle cx="122" cy="35" r=".9"/><circle cx="63" cy="30" r="1.2"/></g>
+    <g class="moonveil-wings">${wing}<g transform="translate(145 0) scale(-1 1)">${wing}</g></g>
+    ${antenna}<g transform="translate(145 0) scale(-1 1)">${antenna}</g>
+    <path d="M42 63Q42 56 49 52L85 43Q90 42 96 46L106 54V96L96 107L56 114L42 104Z" fill="#465374" stroke="#d4e2c3" stroke-width="1.6"/>
+    <path d="M44 60L87 50L96 57V102L52 111L44 103Z" fill="url(#${uid}-velvet)" stroke="#9dd7cd"/>
+    <path d="M42 62l7-9 38-9 12 7-51 14Z" fill="url(#${uid}-plume)"/>
+    <path d="m50 56 15-4-9 6Zm16-4 17-5-12 8Z" fill="#fff1d6" opacity=".68"/>
+    <path d="m98 62 5-4v34l-5 7Z" fill="#223753" stroke="#97c6c0" stroke-width=".7"/>
+    <path d="m100 65 1.5 2-1.5 3-1.2-2Zm0 9 1.5 2-1.5 3-1.2-2Zm0 9 1.5 2-1.5 3-1.2-2Z" fill="#cca9e0"/>
+    <path d="M45 62l42-11 7 5-46 17Z" fill="url(#${uid}-opal)" opacity=".34"/>
+    <path d="M46 93l6 9 35-8-8 7-27 7-6-6Z" fill="#698a9d" opacity=".45"/>
+    <path d="M48 105q18 22 39-6M54 108q12 24 27-4" fill="none" stroke="#cfbc92" stroke-width=".92"/>
+    <g class="moonveil-locket"><circle cx="68" cy="115" r="2.3" fill="none" stroke="#ebcf96"/>
+    <path d="M68 116l4 5-4 7-4-7Z" fill="url(#${uid}-opal)" stroke="#f5edc7" stroke-width=".75"/>
+    <path d="m68 117 0 9-3-5Z" fill="#c9f6ed"/><circle cx="68" cy="129.2" r="1" fill="#f6dc9c"/></g>
+    <path d="M45 61L89 51L101 55M97 61L103 58V94L97 100" fill="none" stroke="#e1efc8" stroke-opacity=".65"/>
+    <path d="M44 60Q57 68 65 61L72 65L79 57L91 54M47 98Q60 108 71 102L84 95" fill="none" stroke="#bcad81"/>
+    ${item.detail}
+    <path d="m48 73 4-4 9-1m14-1 4-4 10-1" fill="none" stroke="#adc3cb" stroke-width="1.2" stroke-linecap="round"/>
+    <g class="cubie-eyes" fill="url(#${uid}-iris)" stroke="#cee8dd" stroke-width=".7">
+      <rect x="50" y="73" width="10" height="14" rx="4"/><rect x="78" y="68" width="10" height="14" rx="4"/>
+      <path d="M52 75h3l-2 3h-1Zm28-5h3l-2 3h-1Z" fill="#fff" stroke="none"/>
+    </g>
+    <g fill="#a3ccce"><circle cx="49" cy="91" r=".85"/><circle cx="52" cy="92.2" r=".65"/><circle cx="55" cy="91.3" r=".7"/><circle cx="84" cy="86" r=".7"/><circle cx="88" cy="86.2" r=".85"/></g>
+    <path class="cubie-smile" d="M60 89q8 8 16-3" fill="none" stroke="#fff3d2" stroke-width="3" stroke-linecap="round"/>
+    <g class="cubie-blush" fill="#ff92c3"><ellipse cx="51" cy="91" rx="5" ry="2.5"/><ellipse cx="86" cy="85" rx="5" ry="2.5"/></g>
+    <circle cx="73" cy="25" r="18" fill="url(#${uid}-moonlight)"/>
+    <path d="M59 25a14 14 0 0 1 25-8m3 7a14 14 0 0 1-22 13" stroke="#d2eecf" stroke-width=".65" fill="none"/>
+    <path d="M74 16a9 9 0 1 0 8 10A8 8 0 0 1 74 16Z" fill="#fff1bb"/>
+    <path d="M20 19l1 3 3 1-3 1-1 3-1-3-3-1 3-1ZM119 96l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#dffff4"/>`;
+  }
+
+  function solsticePortrait(uid, item) {
+    const rays = Array.from({length:16}, (_,i) =>
+      `<g transform="rotate(${i * 22.5} 72 70)"><path d="M68 22L72 ${i%2 ? 9 : 3}L76 22L72 29Z" fill="url(#${uid}-gold)" stroke="#e5af67" stroke-width=".7"/><path d="M72 ${i%2 ? 10 : 4}V28l4-6Z" fill="#8c4636" opacity=".72"/><path d="m72 18 2 4-2 3-2-3Z" fill="#fff0ad"/></g>`).join('');
+    const satellites = Array.from({length:6}, (_,i) =>
+      `<g transform="rotate(${i*60} 72 70)"><path d="M72 20l3.6 4.5L72 29l-3.6-4.5Z" fill="${i%2 ? '#a8e9df' : '#ffc2aa'}" stroke="#ffdc92"/><path d="M72 21v6l-2.2-2.6Z" fill="#fff4c7"/></g>`).join('');
+    const pauldron = `<g stroke-linejoin="round">
+      <path d="M21 65Q27 54 38 56l8 9-4 17-10 9-5-13Z" fill="url(#${uid}-gold)" stroke="#fff0ad" stroke-width="1.1"/>
+      <path d="M23 65q8-10 16-6l3 5-10 4Z" fill="#ffdd9c"/>
+      <path d="m25 68 8 2 9-4-2 8-8 8Z" fill="#7f3643" stroke="#9e683c"/>
+      <path d="m29 70 4-3 5 3-5 7Z" fill="url(#${uid}-jewel)" stroke="#fff0b2" stroke-width=".85"/>
+      <path d="M29 80l4 6 6-7m-6 7-1 4" fill="none" stroke="#fff1b5"/>
+    </g>`;
+    const mantle = `<path d="M53 72Q35 67 21 57Q21 85 36 104L28 99Q36 117 55 126L49 114L66 125Z" fill="url(#${uid}-ruby)" stroke="#e7ad74" stroke-width="1.4"/>
+      <path d="M23 60q15 16 30 18l5 26Q33 95 23 60Z" fill="#e87e69" opacity=".55"/>
+      <path d="M28 77q7 9 18 14l7 14Q38 99 28 77Zm8 25 19 13 6 8Q46 119 36 102Z" fill="#581e48"/>
+      <path d="M26 74q9 23 27 34M30 95l20 19M40 112l13 9" stroke="#6e2543" stroke-width="3" fill="none"/>
+      <path d="M26 74q9 23 27 34M30 95l20 19M40 112l13 9" stroke="#efc787" stroke-width="1.1" stroke-linecap="round" stroke-dasharray=".7 2.1" fill="none"/>
+      <path d="M24 64Q35 94 51 104M29 82Q43 106 54 110M36 100l19 16" fill="none" stroke="#ffd49b" stroke-width="1.2"/>`;
+    return `<defs>
+      <radialGradient id="${uid}-jewel" cx=".3" cy=".2" r=".85"><stop stop-color="#fff6ce"/><stop offset=".24" stop-color="#ff92a0"/><stop offset=".58" stop-color="#df395c"/><stop offset="1" stop-color="#6c193b"/></radialGradient>
+      <linearGradient id="${uid}-ivory" x2=".3" y2="1"><stop stop-color="#fff9da"/><stop offset=".45" stop-color="#e6cc99"/><stop offset="1" stop-color="#a67860"/></linearGradient>
+      <radialGradient id="${uid}-corona"><stop offset=".45" stop-color="#e98447" stop-opacity=".05"/><stop offset=".68" stop-color="#ffb55a" stop-opacity=".3"/><stop offset="1" stop-color="#ff8a44" stop-opacity="0"/></radialGradient>
+      <clipPath id="${uid}-face-cut"><path d="M44 63l8-7 38-4 6 6v41l-7 7-36 4-9-8Z"/></clipPath>
+      <linearGradient id="${uid}-gold" x2=".8" y2=".8"><stop stop-color="#8e4932"/><stop offset=".26" stop-color="#f6c176"/><stop offset=".45" stop-color="#fff7c4"/><stop offset=".57" stop-color="#c38a49"/><stop offset=".84" stop-color="#ffd99a"/><stop offset="1" stop-color="#925839"/></linearGradient>
+      <linearGradient id="${uid}-ruby" x2=".8" y2="1"><stop stop-color="#ffad82"/><stop offset=".34" stop-color="#b84255"/><stop offset=".68" stop-color="#682346"/><stop offset="1" stop-color="#271c39"/></linearGradient>
+      <linearGradient id="${uid}-enamel" x2=".7" y2="1"><stop stop-color="#4d4860"/><stop offset=".45" stop-color="#252942"/><stop offset="1" stop-color="#0d182c"/></linearGradient>
+    </defs>
+    <circle cx="72" cy="70" r="70" fill="url(#${uid}-corona)"/>
+    <circle cx="72" cy="70" r="45" fill="#3a2537" stroke="#a96549" stroke-width=".8"/>
+    <g class="solstice-dial">${rays}<circle cx="72" cy="70" r="46" fill="none" stroke="url(#${uid}-gold)" stroke-width="3"/>
+      <circle cx="72" cy="70" r="41" fill="none" stroke="#efbb75" stroke-dasharray="1 4" stroke-width="3"/></g>
+    <g class="solstice-orrery"><circle cx="72" cy="70" r="45.5" fill="none" stroke="#824539" stroke-width="3.6" stroke-dasharray="35 12.65"/>
+      ${satellites}<path d="M27 69a45 45 0 0 1 33-43m28 2a45 45 0 0 1 26 25" fill="none" stroke="#fff3c1" stroke-width=".9"/></g>
+    ${mantle}<g transform="translate(144 0) scale(-1 1)">${mantle}</g>
+    ${pauldron}<g transform="translate(145 -4) scale(-1 1)">${pauldron}</g>
+    <path d="M40 61l10-12 41-4 15 13v42l-12 12-42 4-12-10Z" fill="url(#${uid}-gold)" stroke="#ffdea0" stroke-width="1.3"/>
+    <path d="M44 63l8-7 38-4 6 6v41l-7 7-36 4-9-8Z" fill="url(#${uid}-enamel)" stroke="#875941"/>
+    <g clip-path="url(#${uid}-face-cut)">
+      <path d="M39 64Q57 67 98 47L95 58Q65 72 40 72Z" fill="#ba9fa7" opacity=".36"/>
+      <path class="solstice-reflection" d="M13 42h8l47 75H54Zm12 0h3l47 75h-4Z" fill="#fff1db" opacity=".15"/>
+      <path d="M45 87l12 13 15 .5 18-12M45 91l11 13 15 1 17-10" fill="none" stroke="#92755f" stroke-width=".7"/>
+    </g>
+    <path d="M99 62l5-4v40l-5 6Z" fill="#793d42"/>
+    <path d="M44 63l8-7 38-4M47 95l6 10 33-3" fill="none" stroke="#ffe2a1" stroke-width="1.4"/>
+    <path d="M42 41l14 8 4-18 12 15 13-22 4 20 13-12-7 22-43 5Z" fill="url(#${uid}-gold)" stroke="#fff0b8" stroke-width="1.2"/>
+    <path d="m45 44 11 7 4-16 4 16 8-2 12-21-3 19 8-1 11-11-6 14-41 6Z" fill="#99563b" opacity=".8"/>
+    <path d="m47 46 9 4m5-13 4 11m18-17-6 13" fill="none" stroke="#fff7d1" stroke-width="1.1"/>
+    <path d="M53 53l39-5-2 5-36 4Z" fill="#973747"/>
+    <g fill="url(#${uid}-ivory)" stroke="#683c3f" stroke-width=".5"><circle cx="56" cy="53.6" r="1.65"/><circle cx="62" cy="52.8" r="1.7"/><circle cx="68" cy="52" r="1.75"/><circle cx="84" cy="50" r="1.7"/><circle cx="90" cy="49.3" r="1.55"/></g>
+    ${item.detail}
+    <path class="solstice-glint" d="m79 41 1.1 3.7 3.9.9-3.8 1.2-.8 4-1.3-3.7-4-.8 3.8-1.4Z" fill="#fffada"/>
+    <path d="M50 70q5-5 13-4m13 0q7-6 14-5" fill="none" stroke="url(#${uid}-gold)" stroke-width="2.2" stroke-linecap="round"/>
+    <g class="cubie-eyes" fill="url(#${uid}-ivory)" stroke="#fff2c3" stroke-width=".75"><rect x="53" y="70" width="9" height="13" rx="3"/><rect x="78" y="67" width="9" height="13" rx="3"/>
+      <path d="M54 72h3l-2 3h-1Zm25-3h3l-2 3h-1Z" fill="#fff" stroke="none"/></g>
+    <path class="cubie-smile" d="M62 86q8 8 16-2" fill="none" stroke="#fff0bc" stroke-width="3" stroke-linecap="round"/>
+    <g class="cubie-blush" fill="#fb8d87"><ellipse cx="52" cy="87" rx="5" ry="2.5"/><ellipse cx="87" cy="83" rx="5" ry="2.5"/></g>
+    <path d="M50 107l21 7 23-12-8 14-15 13-14-10Z" fill="url(#${uid}-gold)" stroke="#ffe4a9"/>
+    <path d="m51 108 6 2 3 5-5-1Zm8 4 5 1 3 5-5-1Zm27-8 6-2-4 6-5 1Zm-7 6 5-2-3 5-5 2Z" fill="#703e40" stroke="#ffe5aa" stroke-width=".6"/>
+    <circle cx="71" cy="116" r="6.8" fill="#37263b" stroke="#ffde9d" stroke-width="1.3"/>
+    <g class="solstice-balance" fill="none" stroke="#ddab63">
+      <circle cx="71" cy="116" r="4.8"/><path d="M71 111v10m-4.4-7.5 8.8 5m-8.8 0 8.8-5" stroke-width="1.1"/>
+    </g>
+    <circle cx="71" cy="116" r="1.7" fill="url(#${uid}-jewel)" stroke="#ffefa7" stroke-width=".6"/>
+    <g transform="translate(17.75 39) scale(.75)"><path d="M71 114l8 2-8 10-6-8Z" fill="#f5786d"/><path d="M71 114v12l-6-8Z" fill="#a82a50"/></g>`;
+  }
+
   function svg(item) {
+    if (item.portrait) return `<svg class="cubie-custom-art" data-custom="${item.id}" viewBox="0 0 145 145" width="145" height="145" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${item.portrait('portrait-'+(++artId), item)}</svg>`;
     if(item.id==='shop_invisible')return '<svg class="cubie-custom-art" data-custom="shop_invisible" viewBox="0 0 145 145" xmlns="http://www.w3.org/2000/svg"><g class="cubie-eyes" fill="#e5fff5"><rect x="35" y="48" width="17" height="26"/><rect x="93" y="48" width="17" height="26"/></g></svg>';
     if(item.id==='shop_retro')return '<svg class="cubie-custom-art retro-cubie" data-custom="shop_retro" viewBox="0 0 32 32" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><path d="M4 2h24v2h2v24h-2v2H4v-2H2V4h2Z" fill="#0f380f"/><path d="M5 4h22v2h1v20h-2v2H5v-2H4V6h1Z" fill="#8bac0f"/><path d="M6 6h20v17H6Z" fill="#9bbc0f"/><path class="cubie-eyes" d="M8 10h4v7H8ZM21 10h4v7h-4Z" fill="#0f380f"/><path class="cubie-smile" d="M12 20h3v2h6v-2h3v4H12Z" fill="#0f380f"/><path d="M6 26h20M6 8h2M25 22h2" stroke="#306230" stroke-width="2"/></svg>';
 
@@ -2168,7 +2307,7 @@ const CubieCustoms = (() => {
   // Flat, static arena art: reuse every Custom's silhouette and identifying trim,
   // Keep effects bounded to the arena sprite and rasterize its static detail once.
   function gameSvg(item) {
-    if(['shop_dbtv','shop_dbth','shop_invisible','shop_retro'].includes(item.id))return svg(item);
+    if(item.portrait || ['shop_dbtv','shop_dbth','shop_invisible','shop_retro'].includes(item.id))return svg(item);
     const [x,y,w,h]=bodyBounds[item.id] || [20,28,80,80];
     const scale=28/Math.max(w,h);
     const fit=`translate(22 22) scale(${scale}) translate(${-x-w/2} ${-y-h/2})`;

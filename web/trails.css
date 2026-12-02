@@ -1,6 +1,6 @@
 .shop-categories { display:flex; gap:8px; margin-top:24px; flex-wrap:wrap; }
 .shop-categories button, #trail-remove { padding:10px 16px; border:1px solid var(--line); border-radius:8px; background:#1b242e; color:var(--ink); font-family:inherit; font-size:12px; font-weight:600; line-height:1.4; cursor:pointer; }
-.shop-categories button[aria-pressed="true"] { color:#a9dcff; border-color:#76bfff; background:#243c51; }
+.shop-categories button[aria-pressed="true"], .shop-categories button[aria-selected="true"] { color:#a9dcff; border-color:#76bfff; background:#243c51; }
 .trail-heading { display:flex; justify-content:space-between; align-items:center; gap:18px; margin-top:24px; }
 .trail-heading h4 { margin:0 0 8px; }
 .trail-heading p, .trail-note { color:var(--muted); font-size:12px; line-height:1.6; }

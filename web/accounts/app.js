@@ -322,11 +322,12 @@ const AccountApp = (() => {
       if (!this.initialized || !this.controller) return;
       const generation = this.controller.generation;
       const desired = { player: profile.player, cubieCustom: profile.cubieCustom || 'classic',
+        treasureChest:profile.treasureChest??null, treasureDiamond:profile.treasureDiamond??null,
         turtleCustom: profile.turtleCustom || null, turtleTrail: profile.turtleTrail || null };
       const task = this.chain.then(async () => {
         this.checkIdentity(generation);
         const current = this.controller.state().profile;
-        const changes = Object.fromEntries(Object.entries(desired).filter(([key, value]) => current[key] !== value));
+        const changes = Object.fromEntries(Object.entries(desired).filter(([key, value]) => (current[key]??null) !== value));
         if (Object.keys(changes).length) await this.controller.enqueue('settings', {
           changes, baseRevisions: current.preferenceRevisions || {},
         });

@@ -160,7 +160,7 @@ build, as games 16 and 17. Use `npm run accounts:build-preview` for the configur
 local preview at http://localhost:8777/. Only game assets are packaged; tests,
 moderator tooling, environment files and credentials are excluded.
 
-Penguin Pool uses ten-minute 8-ball matches against Penguin, called balls and pockets, solids/stripes, fouls, and ball-in-hand. The break uses a stated house rule: illegal breaks give ball-in-hand and potted 8 balls are spotted. No pocket or combo bonuses apply. Direct mouse/touch dragging sets power; release shoots. Rolling friction, small physics steps and lossy collisions control motion. Untimed practice never ranks. Public leaderboard scoring counts match wins; the Golden Rack exclusive pack is granted only while holding verified first place and expires with the other live crowns.
+Penguin Pool has four increasingly accurate opponents in ten-minute 8-ball matches. Each opponent offers 25 difficulties immediately. A win on any difficulty unlocks the next opponent on this browser. Matches use called balls and pockets, solids/stripes, fouls, and ball-in-hand. The break uses a stated house rule: illegal breaks give ball-in-hand and potted 8 balls are spotted. No pocket or combo bonuses apply. Direct mouse/touch dragging sets power; release shoots. Rolling friction, small physics steps and lossy collisions control motion. Untimed practice never ranks. Public leaderboard scoring counts match wins; the Golden Rack exclusive pack is granted only while holding verified first place and expires with the other live crowns.
 
 ### Device settings utility
 

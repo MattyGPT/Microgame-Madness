@@ -7,7 +7,7 @@ test('normal arrival stays silent, but Cubie welcome attempts its song', async (
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Runtime.evaluate', { expression: 'arcadeWelcome.open()', userGesture: false });
   await expect.poll(() => page.evaluate(() => audioContext?.state)).toBe('running');
-  expect(await page.evaluate(() => musicPlayer.current?.track)).toBe('cubie_hello');
+  await expect.poll(() => page.evaluate(() => musicPlayer.current?.track)).toBe('cubie_hello');
   await page.evaluate(() => { arcadeWelcome.dialog.close(); document.getElementById('sound').click(); });
   await page.evaluate(() => soundSettingChain);
   await page.reload();

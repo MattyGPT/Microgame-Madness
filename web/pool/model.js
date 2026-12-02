@@ -1,10 +1,27 @@
 (function(root){
  const W=1000,H=550,R=12,pockets=[[28,28],[500,20],[972,28],[28,522],[500,530],[972,522]];
+ const submodeCount=25;
+ const opponents=[
+  {name:'Pip',species:'Little penguin',aimError:.095,powerError:.22,checkPocket:false},
+  {name:'Skipper',species:'Rockhopper',aimError:.045,powerError:.12,checkPocket:false},
+  {name:'Aurora',species:'King penguin',aimError:.018,powerError:.06,checkPocket:true},
+  {name:'Regent',species:'Emperor penguin',aimError:.004,powerError:.015,checkPocket:true}
+ ];
+ function laneBlocked(balls,target,x,y,tx,ty){
+  const dx=tx-x,dy=ty-y,length=dx*dx+dy*dy;
+  return balls.some(ball=>{
+   if(!ball.id||ball.id===target)return false;
+   const along=Math.min(1,Math.max(0,((ball.x-x)*dx+(ball.y-y)*dy)/length));
+   return Math.hypot(ball.x-x-along*dx,ball.y-y-along*dy)<2*R;
+  });
+ }
  class Table{
- constructor(mode=false){this.mode=mode===true||mode==="practice"?"practice":mode==="local"?"local":"bot";this.practice=this.mode==="practice";this.time=0;this.score=0;this.shots=0;this.scratches=0;this.turn=0;this.groups=[null,null];this.breakShot=true;this.shot=null;this.ballInHand=false;this.winner=null;this.message='You break. Pocket a ball or drive four object balls to rails.';this.events=[];this.over=false;this.balls=[{id:0,x:260,y:275,vx:0,vy:0}];const rack=[1,9,2,10,8,3,4,11,5,12,6,13,7,14,15];let index=0;for(let row=0;row<5;row++)for(let col=0;col<=row;col++)this.balls.push({id:rack[index++],x:690+row*22,y:275+(col-row/2)*25,vx:0,vy:0});}
+ constructor(mode=false,opponent=0,submode=1){
+ this.submode=Number.isInteger(submode)&&submode>=1&&submode<=submodeCount?submode:1;
+ this.opponent=Number.isInteger(opponent)&&opponents[opponent]?opponent:0;this.mode=mode===true||mode==="practice"?"practice":mode==="local"?"local":"bot";this.practice=this.mode==="practice";this.time=0;this.score=0;this.shots=0;this.scratches=0;this.turn=0;this.groups=[null,null];this.breakShot=true;this.shot=null;this.ballInHand=false;this.winner=null;this.message='You break. Pocket a ball or drive four object balls to rails.';this.events=[];this.over=false;this.balls=[{id:0,x:260,y:275,vx:0,vy:0}];const rack=[1,9,2,10,8,3,4,11,5,12,6,13,7,14,15];let index=0;for(let row=0;row<5;row++)for(let col=0;col<=row;col++)this.balls.push({id:rack[index++],x:690+row*22,y:275+(col-row/2)*25,vx:0,vy:0});}
  get moving(){return this.balls.some(b=>Math.hypot(b.vx,b.vy)>2);}
  get cue(){return this.balls.find(b=>b.id===0);}
- playerName(index){return this.mode==="local"?"Player "+(index+1):this.practice?"You (solo)":index===0?"You":"Penguin (bot)";}
+ playerName(index){return this.mode==="local"?"Player "+(index+1):this.practice?"You (solo)":index===0?"You":opponents[this.opponent].name+" (bot)";}
  group(id){return id>0&&id<8?'solids':id>8?'stripes':null;}
  legalBalls(){if(this.practice)return this.balls.filter(b=>b.id).map(b=>b.id);const group=this.groups[this.turn];const own=this.balls.filter(b=>this.group(b.id)&&(!group||this.group(b.id)===group));return own.length?own.map(b=>b.id):[8];}
  placeCue(x,y){if(!this.ballInHand||this.moving||x<40||x>960||y<40||y>510||this.balls.some(b=>b.id&&Math.hypot(b.x-x,b.y-y)<26))return false;let cue=this.cue;if(!cue){cue={id:0,vx:0,vy:0};this.balls.unshift(cue);}cue.x=x;cue.y=y;this.ballInHand=false;return true;}
@@ -12,6 +29,36 @@
  const legal=this.legalBalls();if(!this.breakShot&&(!legal.includes(callBall)||!Number.isInteger(callPocket)||callPocket<0||callPocket>5))return false;
  this.shot={player:this.turn,first:null,rail:false,rails:new Set(),pots:[],legal,callBall,callPocket,break:this.breakShot};
  const speed=160+Math.max(0,Math.min(1,power))*850;this.cue.vx=Math.cos(angle)*speed;this.cue.vy=Math.sin(angle)*speed;this.shots++;this.events.push({type:'shot'});return true;}
+ takeBotShot(random=Math.random){
+  if(this.mode!=='bot'||this.turn!==1||!this.cue||this.ballInHand||this.moving||this.shot||this.over)return false;
+  const profile=opponents[this.opponent],cue=this.cue,legal=this.legalBalls();
+  let best=null;
+  for(const id of legal){
+   const ball=this.balls.find(b=>b.id===id);if(!ball)continue;
+   for(const [pocket,[px,py]] of pockets.entries()){
+    const travel=Math.hypot(px-ball.x,py-ball.y);if(!travel)continue;
+    const nx=(px-ball.x)/travel,ny=(py-ball.y)/travel;
+    const tx=ball.x-2*R*nx,ty=ball.y-2*R*ny,dx=tx-cue.x,dy=ty-cue.y;
+    const distance=Math.hypot(dx,dy);if(!distance)continue;
+    const alignment=(dx*nx+dy*ny)/distance;if(alignment<.15)continue;
+    const blocked=laneBlocked(this.balls,id,cue.x,cue.y,tx,ty)||
+     (profile.checkPocket&&laneBlocked(this.balls,id,ball.x,ball.y,px,py));
+    const cost=distance+travel+(1-alignment)*700+(blocked?2000:0);
+    if(best&&cost>=best.cost)continue;
+    const power=Math.sqrt(150*(distance+travel/(alignment*alignment)))/950;
+    best={id,pocket,cost,angle:Math.atan2(dy,dx),power:Math.min(.95,Math.max(.2,power))};
+   }
+  }
+  if(!best){
+   const ball=this.balls.find(b=>b.id===legal[0]);if(!ball)return false;
+   best={id:ball.id,pocket:0,angle:Math.atan2(ball.y-cue.y,ball.x-cue.x),power:.55};
+  }
+  // Level 1 retains the original opponent. Level 25 stops one step short of the next.
+  const next=opponents[this.opponent+1],progress=(this.submode-1)/submodeCount;
+  const aimError=profile.aimError+progress*((next?.aimError??0)-profile.aimError);
+  const powerError=profile.powerError+progress*((next?.powerError??0)-profile.powerError);
+  return this.shoot(best.angle+(random()*2-1)*aimError,best.power*(1+(random()*2-1)*powerError),best.id,best.pocket);
+ }
  placeBotCue(){
  if(this.mode!=="bot"||this.turn!==1||!this.ballInHand||this.moving||this.over||this.shot)return false;
  const objects=this.balls.filter(b=>b.id),legal=this.legalBalls();
@@ -58,9 +105,9 @@
  this.balls=this.balls.filter(b=>!b.potted);
  }
  if(!this.moving&&this.shot)this.resolveShot();
- if(!this.practice&&this.time>=600&&!this.over){this.over=true;this.winner=this.mode==='bot'?1:null;this.score=0;this.message=this.mode==='bot'?'Time expired — Penguin (bot) wins the rack.':'Time expired — local match is a draw.';this.events.push({type:'time'});}
+ if(!this.practice&&this.time>=600&&!this.over){this.over=true;this.winner=this.mode==='bot'?1:null;this.score=0;this.message=this.mode==='bot'?'Time expired — '+this.playerName(1)+' wins the rack.':'Time expired — local match is a draw.';this.events.push({type:'time'});}
 
  }
  }
- const api={Table,W,H,R,pockets};if(typeof module!=='undefined')module.exports=api;else root.PoolModel=api;
+ const api={Table,W,H,R,pockets,opponents,submodeCount};if(typeof module!=='undefined')module.exports=api;else root.PoolModel=api;
 })(globalThis);

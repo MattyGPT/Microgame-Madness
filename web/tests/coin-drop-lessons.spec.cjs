@@ -21,3 +21,45 @@ test('Roman key and all other lessons are accessible before a test, but absent i
  await page.locator('[data-nano-test="nano_roman"]').click();await expect(page.locator('#cd-nano-lesson')).not.toHaveAttribute('open','');await page.locator('#cd-nano-lesson summary').click();await expect(page.locator('.cd-roman-key')).toBeVisible();await page.locator('#cd-nano-skip').click();
  await page.locator('[data-game="coindrop"]').click();await page.evaluate(()=>{const g=coinDropGame;g.drop();g.enterNano(g.coins[0],g.features.find(f=>f.type==='nano'));});await expect(page.locator('#cd-nano-lesson')).toBeHidden();
 });
+
+test('auto-start applies to practice, random games and retries, and keeps lessons untimed',async({page})=>{
+ const toggle=page.getByRole('checkbox',{name:'Auto-start practice'});
+ await expect(toggle).not.toBeChecked();
+ await toggle.check();
+ await page.reload();await page.locator('[data-game="nanolab"]').click();
+ await expect(toggle).toBeChecked();
+ await page.locator('[data-nano-learn="timing"]').click();
+ await expect(page.locator('#cd-nano-lesson')).toHaveAttribute('open','');
+ expect(await page.evaluate(()=>coinDropGame.nano.phase)).toBe('ready');
+ await page.locator('#cd-nano-skip').click();
+ await page.locator('[data-nano-test="timing"]').click();
+ await expect(page.locator('#cd-nano-stop')).toBeVisible();
+ await page.locator('#cd-nano-skip').click();
+ await page.getByRole('button',{name:'Try again'}).click();
+ await expect(page.locator('#cd-nano-stop')).toBeVisible();
+ await page.locator('#cd-nano-skip').click();
+ await page.locator('#cd-lab-random').click();
+ expect(await page.evaluate(()=>coinDropGame.nano.phase)).toBe('playing');
+ await page.locator('#cd-nano-skip').click();
+ await toggle.uncheck();
+ await page.locator('[data-nano-test="timing"]').click();
+ await expect(page.locator('#cd-nano-start')).toBeVisible();
+});
+
+test('Settings and Nano Lab share the existing auto-start preference',async({page})=>{
+ await page.evaluate(()=>{
+  const prefs=JSON.parse(localStorage.getItem('microgame.settings.v1')||'{}');
+  delete prefs.nanoAutoStart;
+  localStorage.setItem('microgame.settings.v1',JSON.stringify(prefs));
+  localStorage.setItem('microgame-madness.nanolab.autoStart','true');
+ });
+ await page.reload();await page.locator('[data-game="nanolab"]').click();
+ const local=page.locator('#cd-lab-autostart'),setting=page.locator('#setting-nanoAutoStart');
+ await expect(local).toBeChecked();
+ await page.locator('#settings-open').click();
+ await page.locator('#settings-tabs').getByRole('button',{name:'Controls'}).click();
+ await page.locator('#settings-subtabs').getByRole('button',{name:'Nano Lab'}).click();
+ await expect(setting).toBeChecked();await setting.uncheck();
+ await page.locator('#settings-close').click();await expect(local).not.toBeChecked();
+ await local.check();await page.locator('#settings-open').click();await expect(setting).toBeChecked();
+});

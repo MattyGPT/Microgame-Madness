@@ -13,3 +13,37 @@ test('solo practice never passes control and local mode never places a bot cue',
 
 test('bot chooses a clear straight shot behind a legal target',()=>{const t=new Table();t.turn=1;t.ballInHand=true;t.groups=['stripes','solids'];t.balls=[{id:0,x:100,y:400,vx:0,vy:0},{id:1,x:500,y:200,vx:0,vy:0},{id:9,x:800,y:300,vx:0,vy:0}];assert.equal(t.placeBotCue(),true);assert.equal(t.cue.x,500);assert.equal(t.cue.y,270);assert.equal(t.ballInHand,false);});
 test('bot placement avoids occupied space and does not move a rolling cue',()=>{const t=new Table();t.turn=1;t.ballInHand=true;t.cue.vx=20;const before=[t.cue.x,t.cue.y];assert.equal(t.placeBotCue(),false);assert.deepEqual([t.cue.x,t.cue.y],before);t.cue.vx=0;assert.equal(t.placeBotCue(),true);assert.ok(t.cue.x>=40&&t.cue.x<=960&&t.cue.y>=40&&t.cue.y<=510);assert.ok(t.balls.every(b=>!b.id||Math.hypot(b.x-t.cue.x,b.y-t.cue.y)>=26));});
+
+test('each successive opponent pots a long straight shot more consistently',()=>{
+ const {opponents}=require('./model');
+ let previous=-1;
+ for(let level=0;level<opponents.length;level++){
+  let potted=0;
+  for(let attempt=0;attempt<30;attempt++){
+   const table=new Table('bot',level);
+   table.turn=1;table.breakShot=false;table.groups=['stripes','solids'];
+   table.balls=[[0,500,460],[1,500,190],[8,760,50]].map(([id,x,y])=>({id,x,y,vx:0,vy:0}));
+   assert.equal(table.takeBotShot(()=>attempt/29),true);
+   for(let frame=0;frame<2000&&table.shot;frame++)table.tick(.02);
+   if(table.events.some(event=>event.type==='pot'&&event.id===1))potted++;
+  }
+  assert.ok(potted>previous);previous=potted;
+ }
+});
+
+test('all 100 bot difficulties progressively tighten aim and shot power',()=>{
+ const {opponents,submodeCount}=require('./model');
+ assert.equal(opponents.length*submodeCount,100);
+ let previousAngle=Infinity,previousPower=Infinity;
+ for(let opponent=0;opponent<opponents.length;opponent++){
+  for(let level=1;level<=submodeCount;level++){
+   const t=new Table('bot',opponent,level);
+   t.turn=1;t.breakShot=false;t.groups=['stripes','solids'];
+   t.balls=[[0,500,460],[1,500,190],[8,760,50]].map(([id,x,y])=>({id,x,y,vx:0,vy:0}));
+   assert.equal(t.takeBotShot(()=>1),true);
+   const angle=Math.abs(Math.atan2(t.cue.vx,-t.cue.vy)),speed=Math.hypot(t.cue.vx,t.cue.vy);
+   assert.ok(angle<previousAngle&&speed<previousPower);
+   previousAngle=angle;previousPower=speed;
+  }
+ }
+});

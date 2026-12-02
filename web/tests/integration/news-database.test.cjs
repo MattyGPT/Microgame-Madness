@@ -24,6 +24,21 @@ test('news permissions, shared likes, filter strikes, bans and comment identity'
  await assert.rejects(db.exec("insert into news_private.posts(title,body) values('fake','fake')"));
  await action('like',null,post);assert.equal((await feed()).posts[0].likes,1);await action('like',null,post);assert.equal((await feed()).posts[0].likes,0);
  await action('seen',null,post);assert.equal((await feed()).posts[0].seen,true);
+ const attach=(body,mime,encoded)=>db.query('select public.news_attach_suggestion($1,$2,$3) result',[body,mime,encoded]);
+ await assert.rejects(attach('Invalid file','image/png','bm90LWFuLWltYWdl'));
+ assert.equal((await feed()).comments.length,0);
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9kAAAAASUVORK5CYII=';
+ const attached=(await attach('Picture idea','image/png',png)).rows[0].result.id;
+ assert.equal((await feed()).comments[0].media_type,'image/png');
+ assert.equal((await attach('Duplicate','image/png',png)).rows[0].result.error,'Please wait 3 seconds between suggestions.');
+ await db.exec('reset role; set role anon');
+ assert.equal((await db.query('select public.news_attachment($1) media',[attached])).rows[0].media,png);
+ await assert.rejects(attach('Guest upload','image/png',png),{code:'42501'});
+ await db.exec('reset role');
+ await db.query('delete from news_private.comments where id=$1',[attached]);
+ assert.equal((await db.query('select public.news_attachment($1) media',[attached])).rows[0].media,null);
+ await db.query('update news_private.people set last_comment=null where owner=$1',[who]);
+ await db.exec('set role authenticated');
  await action('comment','Please add another game!');assert.equal((await feed()).comments[0].name,'cubiefan');assert.equal((await feed()).comments[0].cubie,'classic');assert.deepEqual((await feed()).comments[0].medals,[{game:'hangman',place:1}]);
  assert.match((await action('comment','Another idea')).error,/3 seconds/);
  for(let n=1;n<=5;n++){

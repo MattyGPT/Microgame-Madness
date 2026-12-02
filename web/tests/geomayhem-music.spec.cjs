@@ -16,7 +16,7 @@ test('each arena plays its own looping theme; pause, mute, exit and jukebox pres
     await page.locator('[data-game="geomayhem"]').click();
     await page.locator(`[data-difficulty="level_${level}"]`).click();
     expect(await page.evaluate(() => musicPlayer.track)).toBe(`geomayhem_level_${level}`);
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(true);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(true);
     await page.locator('#pause').click();
     await expect.poll(() => page.evaluate(() => musicPlayer.voices.size)).toBe(0);
     const offset = await page.evaluate(() => musicPlayer.offset);

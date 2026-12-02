@@ -29,7 +29,7 @@ test('rules share actual catalog and keep reducer inputs immutable', () => {
   assert.equal(JSON.stringify(command), commandJSON);
   assert.equal(next.state.achievements.unlocked.welcome, new Date(now).toISOString());
   assert.equal(next.result.profilePoints, 10);
-  assert.equal(Rules.catalog.length, Customs.catalog.length + Trails.catalog.length + require("../turtle-customs.js").catalog.length);
+  assert.equal(Rules.catalog.length, Customs.catalog.length + Trails.catalog.length + require("../turtle-customs.js").catalog.length + Shop.treasureColors.length);
   assert.equal(next.state.privacy.leaderboard, true);
 });
 
@@ -398,4 +398,19 @@ test('arcade-only modes cannot bypass score caps via run.start, and state.runs/t
  }
  assert.ok(Object.keys(state.runs).length<=50);
  assert.throws(()=>apply(Rules.initial(),'arcade',{event:'time',start:now-100,end:now}),{code:'invalid'});
+});
+
+test('Treasure Trove colors require ownership and equip independently',()=>{
+ let state=Rules.initial();state.shop.units=30000;
+ const equip=(key,value)=>apply(state,'settings',{changes:{[key]:value},baseRevisions:state.preferenceRevisions}).state;
+ assert.throws(()=>equip('treasureChest','chest_cobalt'),/not owned/);
+ for(const [key,id] of [['treasureChest','chest_cobalt'],['treasureDiamond','diamond_ruby']]){
+  state=apply(state,'purchase',{itemId:id}).state;
+  state=equip(key,id);
+ }
+ assert.equal(state.shop.units,0);assert.throws(()=>equip('treasureChest','diamond_ruby'),/not owned/);
+ state=apply(state,'purchase',{itemId:'chest_cobalt'}).state;
+ assert.equal(Rules.sanitizeLegacy(state).treasureChest,'chest_cobalt');
+ state=equip('treasureChest',null);
+ assert.equal(state.treasureChest,null);assert.equal(state.treasureDiamond,'diamond_ruby');
 });

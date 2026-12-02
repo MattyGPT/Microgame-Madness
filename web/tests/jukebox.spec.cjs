@@ -35,7 +35,7 @@ test('jukebox picks songs, pauses, mutes, stops, and restores game music', async
   for (const id of ['arcade', 'pumpkin', 'singularity', 'boss_mean', 'rock_afterburn', 'starlight_soda', 'aurora_afterparty', ...journeySongs]) {
     await page.locator(`[data-difficulty="${id}"]`).click();
     await expect.poll(() => page.evaluate(() => musicPlayer.track)).toBe(id);
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(true);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(true);
   }
   await page.locator('#jukebox-pause').click();
   await expect(page.locator('#jukebox-status')).toContainText('Paused');

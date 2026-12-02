@@ -35,6 +35,22 @@ test('cards slow during selection and return to full motion when scrolling back 
   await expect(page.locator('[data-difficulty="progressive"]')).toHaveClass(/decoration-paused/);
 });
 
+test('idle grid decorations start on keyboard focus and stop when focus leaves', async ({ page }) => {
+  await openGame(page);
+  const card = page.locator('[data-game="keyboard"]');
+  await card.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  const running = () => card.evaluate(el => el.getAnimations({subtree:true})
+    .filter(animation => animation instanceof CSSAnimation && animation.playState === 'running').length);
+  await expect.poll(running).toBe(0);
+  await page.locator('[data-game="hangman"]').focus();
+  await page.keyboard.press('Tab');
+  await expect(card).toBeFocused();
+  await expect.poll(running).toBeGreaterThan(0);
+  await page.keyboard.press('Tab');
+  await expect.poll(running).toBe(0);
+});
+
 test('offscreen scanner does not mutate its preview every frame', async ({ page }) => {
   await openGame(page);
   await page.locator('[data-game="hangman"]').scrollIntoViewIfNeeded();

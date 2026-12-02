@@ -4,6 +4,7 @@ test('unaffordable ultra batches are disabled while existing ranks and rewards s
  await page.evaluate(()=>{coinDropGame.p=CoinDrop.restore({dots:1e300,rubies:1e300,scrap:1e300,boosts:1});coinDropGame.render();});
  await page.locator('[data-tab="tree"]').click();
  await page.locator('[data-buy-all-amount="1e+200"]').click();await expect(page.locator('#cd-buy-all')).toBeDisabled();
+ await expect(page.locator("#cd-buy-all-summary")).toContainText("Even one category costs more than the 1E300 wallet limit");
  await page.locator('[data-buy-amount="1e+200"]').click();await expect(page.locator('.cd-node button').first()).toBeDisabled();await expect(page.locator('.cd-node button').first()).toHaveText('Too expensive');
  // Existing enormous ranks are preserved even though new purchases now cost more.
  await page.evaluate(()=>{coinDropGame.p.levels['mint-0']=1e200;coinDropGame.save();coinDropGame.render();});

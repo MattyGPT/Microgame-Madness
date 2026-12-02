@@ -868,6 +868,7 @@ try {
     saved.achievements = value.achievements;
     saved.testerTon618 = value.testerTon618 === true;
     saved.shop = value.shop;
+    saved.treasureChest=value.treasureChest; saved.treasureDiamond=value.treasureDiamond;
     saved.turtleCustom = typeof value.turtleCustom === "string" ? value.turtleCustom : null;
     saved.turtleTrail = typeof value.turtleTrail === "string" ? value.turtleTrail : null;
     saved.cubieCustom = typeof value.cubieCustom === "string" ? value.cubieCustom : "classic";
@@ -898,7 +899,12 @@ function newCustomNotifications() {
   }).map(item => ({ ...item, notificationKind: "custom" }));
 }
 
-saved.shop = CubieShop.restore(saved.shop, [...CubieCustoms.catalog, ...TurtleTrails.catalog, ...TurtleCustoms.catalog]);
+saved.shop = CubieShop.restore(saved.shop, [...CubieCustoms.catalog, ...TurtleTrails.catalog, ...TurtleCustoms.catalog, ...CubieShop.treasureColors]);
+for(const slot of ['treasureChest','treasureDiamond']){
+  const color=treasurePalette(slot);
+  saved[slot]=color.price?color.id:null;
+}
+applyTreasureColors();
 // Seed from the saved closet so reloads never replay old Custom unlocks.
 const announcedCustoms = new Set(CubieCustoms.catalog.filter(item =>
   CubieCustoms.unlocked(item, achievementTracker.data.unlocked, saved.shop.owned, saved.testerTon618)
@@ -1170,15 +1176,17 @@ function updateShopSearch() {
   const customs = filterCatalogGrid("shop-grid", "shop-search");
   const trails = filterCatalogGrid("trail-grid", "shop-search");
   const turtles = filterCatalogGrid("turtle-custom-grid", "shop-search");
-  const count = shopCategory === "turtles" ? turtles : shopCategory === "trails" ? trails : customs;
+  const colors = filterCatalogGrid("shop-treasure-grid","shop-search");
+  const count = shopCategory === "treasure" ? colors : shopCategory === "turtles" ? turtles : shopCategory === "trails" ? trails : customs;
   $("shop-search-status").textContent = count
-    ? `${count} ${shopCategory === "trails" ? "trail" : "Custom"}${count === 1 ? "" : "s"} shown`
+    ? `${count} ${shopCategory === "treasure" ? (treasureSlot === "treasureChest" ? "chest" : "diamond") : shopCategory === "trails" ? "trail" : "Custom"}${count === 1 ? "" : "s"} shown`
     : "No matches in this category. Try another search or category.";
 }
 function renderAchievements() {
   const unlocked = achievementTracker.data.unlocked;
   $("profile-score").textContent = achievementTracker.score;
   $("achievement-count").textContent = `${Object.keys(unlocked).length} / ${Achievements.catalog.length} achievements unlocked`;
+  if ($("achievements-panel").hidden) return;
   let visible = 0;
   for (const item of Achievements.catalog) {
     const card = achievementCards.get(item.id);
@@ -1256,6 +1264,7 @@ function initializeAchievements() {
   for (const item of Achievements.catalog) {
     const card = document.createElement("article");
     card.className = "achievement-card";
+    card.classList.toggle("redacted", Boolean(item.secret && !achievementTracker.data.unlocked[item.id]));
     card.dataset.achievement = item.id;
     achievementCards.set(item.id, card);
     $("achievements-list").append(card);
@@ -1269,6 +1278,7 @@ function initializeAchievements() {
       button.tabIndex = selected ? 0 : -1;
       $(button.getAttribute("aria-controls")).hidden = !selected;
     }
+    if (tab.id === "achievements-tab") renderAchievements();
     if (tab.id === "global-tab") loadGlobalScores();
   }
   tabs.forEach((tab, index) => {
@@ -1393,8 +1403,32 @@ $("customs-search").oninput = updateCustomsSearch;
 $("shop-search").oninput = updateShopSearch;
 
 let shopCategory = "customs";
+const treasureTabs = [$("shop-chests-tab"), $("shop-diamonds-tab")];
+let treasureSlot = treasureTabs[0].dataset.slot;
+for (const tab of treasureTabs) {
+  tab.onclick = () => {
+    treasureSlot = tab.dataset.slot;
+    for (const button of treasureTabs) {
+      button.setAttribute("aria-selected", String(button === tab));
+      button.tabIndex = button === tab ? 0 : -1;
+    }
+    $("shop-treasure-grid").setAttribute("aria-labelledby", tab.id);
+    renderTreasureColors();
+    updateShopSearch();
+  };
+  tab.onkeydown = event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? treasureTabs[0] : event.key === "End" ? treasureTabs[1]
+      : treasureTabs.find(button => button !== tab);
+    next.focus();
+    next.click();
+  };
+}
 function setShopCategory(category) {
   shopCategory = category;
+  $("shop-treasure-room").hidden=category!=="treasure";
+  $("shop-treasure-tab").setAttribute("aria-pressed",String(category==="treasure"));
   $("turtle-custom-room").hidden = category !== "turtles";
   $("shop-turtles-tab").setAttribute("aria-pressed", String(category === "turtles"));
   $("shop-grid").hidden = category !== "customs";
@@ -1403,6 +1437,7 @@ function setShopCategory(category) {
   $("shop-trails-tab").setAttribute("aria-pressed", String(category === "trails"));
   updateShopSearch();
 }
+$("shop-treasure-tab").onclick=()=>setShopCategory("treasure");
 $("shop-customs-tab").onclick = () => setShopCategory("customs");
 $("shop-turtles-tab").onclick = () => setShopCategory("turtles");
 $("turtle-custom-remove").onclick = () => { CrownPacks.equip("turtle",null); saved.turtleCustom = null; persist(); renderShop(); };
@@ -1510,6 +1545,60 @@ function cardFocus(id) { $("trail-grid").querySelector(`[data-trail="${id}"] but
 const shopArtVisibility = new IntersectionObserver(entries => {
   for (const entry of entries) entry.target.classList.toggle("shop-art-paused", !entry.isIntersecting);
 }, { rootMargin: "120px" });
+function treasurePalette(slot){
+  return CubieShop.treasureColor(slot,saved[slot],saved.shop.owned);
+}
+function paintTreasure(element,chest,diamond){
+  const chestMaterial=chest.material||'',gemMaterial=diamond.material||'';
+  if(element.dataset.chestMaterial!==chestMaterial||element.dataset.gemMaterial!==gemMaterial){
+    element.dataset.chestMaterial=chestMaterial;element.dataset.gemMaterial=gemMaterial;
+    const art=TreasureTrove.chest(chestMaterial,gemMaterial);
+    if(element.id==='treasure-room'){
+      for(const button of element.querySelectorAll('.trove-chest'))button.innerHTML=art;
+    }else element.innerHTML=art;
+  }
+  const [wood,lid,grain,darkGrain]=chest.colors,[gem,facet]=diamond.colors;
+  for(const [part,color] of Object.entries({wood,lid,grain,'grain-dark':darkGrain,gem,facet}))
+    element.style.setProperty('--trove-'+part,color);
+}
+function applyTreasureColors(){
+  const chest=treasurePalette('treasureChest'),diamond=treasurePalette('treasureDiamond');
+  for(const element of [$('treasure-room'),document.querySelector('[data-game="treasure"] .card-art')])paintTreasure(element,chest,diamond);
+}
+function renderTreasureColors(){
+  const grid=$('shop-treasure-grid');
+  grid.replaceChildren(...CubieShop.treasureColors.filter(item=>item.slot===treasureSlot).map(item=>{
+    const chest=item.slot==='treasureChest',owned=!item.price||saved.shop.owned.includes(item.id);
+    const equipped=treasurePalette(item.slot).id===item.id;
+    const card=document.createElement('article');card.className='custom-tile';card.dataset.color=item.id;card.dataset.equipped=String(equipped);
+    const art=document.createElement('div');art.className='trove-shop-preview';
+    paintTreasure(art,chest?item:treasurePalette('treasureChest'),chest?treasurePalette('treasureDiamond'):item);
+    const name=document.createElement('h5');name.textContent=item.name+' '+(chest?'chest':'diamond');
+    const button=document.createElement('button');button.className='custom-equip';button.disabled=equipped;
+    const expensive=!owned&&CubieShop.balance(saved.shop)<item.price;
+    const price=document.createElement('strong');price.className='shop-price';
+    price.textContent=owned?(item.price?'Owned':'Included'):`${item.price} Cubie Cash`;
+    button.classList.toggle('too-expensive',expensive);
+    button.textContent=equipped?'Equipped ✓':owned?'Equip':expensive?'Too Expensive':'Buy';
+    button.setAttribute('aria-label',button.textContent+' · '+name.textContent);
+    button.onclick=async()=>{
+      button.disabled=true;
+      try{
+        if(owned){
+          saved[item.slot]=item.price?item.id:null;
+          applyTreasureColors();persist();
+          $('shop-status').textContent=name.textContent+' equipped.';
+        }else{
+          if(accountApp?.initialized&&accountApp.controller)await accountApp.purchase(item.id);
+          else if(!CubieShop.buy(saved.shop,item))throw Error('You need '+Math.max(0,item.price-CubieShop.balance(saved.shop))+' more Cubie Cash.');
+          persist();$('shop-status').textContent=name.textContent+' purchased. Choose Equip to use it.';
+        }
+      }catch(error){$('shop-status').textContent=error.message;}
+      renderShop();grid.querySelector(`[data-color="${item.id}"] button`)?.focus({preventScroll:true});
+    };
+    card.append(art,name,price,button);return card;
+  }));
+}
 function renderShop() {
   const shopCustoms = CubieCustoms.catalog.filter(item => item.price);
   $("shop-customs-tab").textContent = `Cubie Customs · ${shopCustoms.length}`;
@@ -1517,6 +1606,7 @@ function renderShop() {
   setShopCategory(shopCategory);
   renderTrails();
   renderTurtleCustoms();
+  renderTreasureColors();
   $("shop-balance").textContent = `${CubieShop.balance(saved.shop).toLocaleString()} Cubie Cash`;
   $("shop-progress").textContent = `${(saved.shop.units % 1000 / 10).toLocaleString()} / 100 converted score toward your next Cash.`;
   $("shop-rates").replaceChildren(...Object.entries(CubieShop.rates).map(([mode, rate]) => {
@@ -1693,7 +1783,7 @@ function updateGlobalMultipliers() {
   const mode = $("leaderboard-game").value;
   const labels = Object.entries(Leaderboards.multipliers[mode]).map(([difficulty, multiplier]) =>
     `${modes[mode]?.difficulties[difficulty]?.[0] || (difficulty === "standard" ? "Standard" : difficulty.replace("level_", "Arena "))} ×${multiplier}`);
-  const scoring={balloon:'Completed run points × difficulty: Normal ×1, Hard ×3, Merciless ×5, Impossible ×7.5.',pool:'1 point per completed 8-ball win against Penguin. Practice never ranks.',geomayhem:'Total expedition points from completed runs. All arenas ×1.',coindrop:'Score is your highest unlocked world (1–1,000). Replaying worlds does not add ranking points.',nanolab:'1 point per Nano Lab win. Closing a game earns nothing.',treasure:'Each cleared round awards its round number: 1 + 2 + … + 6 = 21 points.',tearesseract:'Each cleared attack awards its sequence number: 6 clears = 21 points. Practice earns nothing.',keyboard:'Round totals: 1 + 2 + … + 6 = 21 points. Progressive ×1 · Endurance ×0.5.'};
+  const scoring={balloon:'Completed run points × difficulty: Normal ×1, Hard ×3, Merciless ×5, Impossible ×7.5.',pool:'1 point per completed 8-ball win against any penguin opponent. Practice never ranks.',geomayhem:'Total expedition points from completed runs. All arenas ×1.',coindrop:'Score is your highest unlocked world (1–1,000). Replaying worlds does not add ranking points.',nanolab:'1 point per Nano Lab win. Closing a game earns nothing.',treasure:'Each cleared round awards its round number: 1 + 2 + … + 6 = 21 points.',tearesseract:'Each cleared attack awards its sequence number: 6 clears = 21 points. Practice earns nothing.',keyboard:'Round totals: 1 + 2 + … + 6 = 21 points. Progressive ×1 · Endurance ×0.5.'};
   $("leaderboard-multipliers").textContent = scoring[mode] || (mode === "wrath" ? "Easy ×0.5 · Normal ×1 · Hard ×2." : labels.join(" · "));
 }
 function initializeGlobalLeaderboards() {
@@ -2089,8 +2179,12 @@ function selectGame(mode) {
   treasureTrove.setVisible(mode==="treasure");
   $("shop-room").hidden = mode !== "shop";
   $("coin-drop-room").hidden = !["coindrop", "nanolab"].includes(mode);
-  coinDropGame.setLabMode(mode === "nanolab");
-  coinDropGame.setVisible(["coindrop", "nanolab"].includes(mode));
+  if (!$("coin-drop-room").hidden) {
+    coinDropGame.setLabMode(mode === "nanolab");
+    coinDropGame.setVisible(true);
+  } else if (coinDropGame.visible) {
+    coinDropGame.setVisible(false);
+  }
   $("block-guide-room").hidden = mode !== "guide";
   $("geomayhem-loadout").hidden = mode !== "geomayhem";
   $("geomayhem-hud").hidden = true;
@@ -4027,7 +4121,8 @@ function applyAccountProfile(profile) {
     achievementTracker.data = new Achievements.Tracker(saved.achievements).data;
     achievementTracker.round = null;
     saved.achievements = achievementTracker.data;
-    saved.shop = CubieShop.restore(saved.shop, [...CubieCustoms.catalog, ...TurtleTrails.catalog, ...TurtleCustoms.catalog]);
+    saved.shop = CubieShop.restore(saved.shop, [...CubieCustoms.catalog, ...TurtleTrails.catalog, ...TurtleCustoms.catalog, ...CubieShop.treasureColors]);
+    applyTreasureColors();
     saved.cubieCustom ||= "classic";
     if (!editingName) $("player").value = saved.player || "Player";
     announcedCustoms.clear();
@@ -4212,7 +4307,7 @@ function resizeGameArea() {
 }
 window.addEventListener("resize", resizeGameArea);
 window.visualViewport?.addEventListener("resize", resizeGameArea);
-// Idle cards stay animated. The game panel slows previews to quarter speed;
+// Hovered and keyboard-focused previews slow to quarter speed near the game panel;
 // returning to the menu restores normal speed. Live rounds override both with
 // a pause, and offscreen art does no work.
 const animatedGameCards = [...document.querySelectorAll(".game-card")];
@@ -4223,24 +4318,28 @@ function updateCardGameplayPause() {
   if (cardsPausedForGameplay === !!active) return;
   cardsPausedForGameplay = !!active;
   syncCardDecorationVisibility();
+  if (!active) syncCardPlaybackRate();
   for (const [element, visible] of decorationVisibility) syncOffscreenDecoration(element, visible);
 }
 function syncCardPlaybackRate() {
   // Changing playback speed must never resume a card while a round is active.
   if (active) return;
-  for (const card of animatedGameCards)
+  for (const card of document.querySelectorAll(".game-card:is(:hover, :focus-visible)"))
     for (const animation of card.getAnimations({ subtree: true }))
       if (animation.playbackRate !== cardPlaybackRate) animation.updatePlaybackRate(cardPlaybackRate);
 }
 const gamePanelMotionObserver = new IntersectionObserver(entries => {
-  cardPlaybackRate = entries[0].isIntersecting ? .25 : 1;
+  const rate = entries[0].isIntersecting ? .25 : 1;
+  if (cardPlaybackRate === rate) return;
+  cardPlaybackRate = rate;
   syncCardPlaybackRate();
 }, { rootMargin: '0px 0px -35% 0px' });
 gamePanelMotionObserver.observe(document.querySelector('.game-main'));
 function syncCardDecorationVisibility() {
-  syncCardPlaybackRate();
+  const pauseCards = active || document.hidden || $("news-dialog").open;
+
   for (const card of animatedGameCards)
-    card.classList.toggle("card-effects-paused", active || document.hidden || !visibleGameCards.has(card));
+    card.classList.toggle("card-effects-paused", pauseCards || !visibleGameCards.has(card));
   if (guideCard.classList.contains('card-effects-paused') && chaosGuideScanner?.fullText)
     chaosGuideScanner.type(performance.now(), true);
 }
@@ -4256,7 +4355,7 @@ function registerAnimatedGameCard(card) {
   animatedGameCards.push(card);
   cardDecorationObserver.observe(card);
   card.addEventListener('animationstart', event => {
-    if (active) return;
+    if (active || cardPlaybackRate === 1) return;
     for (const animation of event.target.getAnimations())
       if (animation.animationName === event.animationName && animation.playbackRate !== cardPlaybackRate)
         animation.updatePlaybackRate(cardPlaybackRate);
@@ -4276,6 +4375,7 @@ if (animatedGameGrid) {
     if (added) syncCardDecorationVisibility();
   }).observe(animatedGameGrid, { childList: true });
 }
+$("news-dialog").addEventListener("toggle", syncCardDecorationVisibility);
 document.addEventListener("visibilitychange", syncCardDecorationVisibility);
 syncCardDecorationVisibility();
 

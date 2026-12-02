@@ -37,6 +37,17 @@ export const server=http.createServer(async(req,res)=>{
     result=await query(`select news_private.reply_action(${quote(b.action==='reply'?'create':'delete')},${uuid(b.id)},${b.action==='reply'?quote(b.body):'null'},null,true)`);
    }
    else if(b.action==='postLike') {await query(`update news_private.posts set local_liked=not local_liked where id=${uuid(b.id)}`);result={};}
+   else if(b.action==='setSuggestionStatus'||b.action==='setDeclined'){
+    let status=b.status;
+    if(b.action==='setDeclined'){
+     if(typeof b.declined!=='boolean')throw Error('Invalid decision');
+     status=b.declined?'declined':'open';
+    }
+    if(!['open','declined','resolved'].includes(status))throw Error('Invalid decision');
+    const rows=await query(`update news_private.comments set declined=${status==='declined'}, resolved=${status==='resolved'} where id=${uuid(b.id)} returning declined,resolved`);
+    if(!rows.length)throw Error('Suggestion no longer exists');
+    result=rows[0];
+   }
    else if(b.action==='suggestionLike') {await query(`select news_private.toggle_suggestion(${uuid(b.id)},null,true)`);result={};}
    else if(b.action==='suggestionLikes') {result=await query("select comment from news_private.suggestion_likes where actor='local_creator'");}
    else if(b.action==='chat'){

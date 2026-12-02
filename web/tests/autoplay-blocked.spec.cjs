@@ -22,5 +22,5 @@ test('a blocked autoplay attempt resumes the same context on interaction', async
   await page.keyboard.press('Shift');
   await expect.poll(() => page.evaluate(() => audioContext?.state)).toBe('running');
   expect(await page.evaluate(() => audioContext === window.initialAudioContext)).toBe(true);
-  expect(await page.evaluate(() => musicPlayer.current?.track)).toBe('cubie_hello');
+  await expect.poll(() => page.evaluate(() => musicPlayer.current?.track)).toBe('cubie_hello');
 });

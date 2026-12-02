@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const Customs = require('../customs.js');
 const { catalog: achievements } = require('../achievements.js');
 
-test('329 distinct Customs use achievements, shop purchases, or server rewards and retain Cubie’s face', () => {
-  assert.equal(Customs.catalog.length, 329);
-  assert.equal(new Set(Customs.catalog.map(item => item.id)).size, 329);
-  assert.equal(new Set(Customs.catalog.map(item => item.body + item.detail)).size, 329);
+test('331 distinct Customs use achievements, shop purchases, or server rewards and retain Cubie’s face', () => {
+  assert.equal(Customs.catalog.length, 331);
+  assert.equal(new Set(Customs.catalog.map(item => item.id)).size, 331);
+  assert.equal(new Set(Customs.catalog.map(item => item.body + item.detail)).size, 331);
   for (const item of Customs.catalog) {
     for (const id of item.achievements) assert.ok(achievements.some(a => a.id === id), id);
     if(['shop_dbtv','shop_dbth'].includes(item.id)){

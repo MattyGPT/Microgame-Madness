@@ -199,3 +199,16 @@ test('level 43 legacy savings and upgrades survive rebalance; earned progress cl
  assert.deepEqual(C.restore(JSON.parse(JSON.stringify(p))),p);
  assert.ok(C.maps[42].goal<2e12);
 });
+
+test('bulk purchases charge the quoted total at the wallet boundary',()=>{
+ for(const amount of [5,1e75]){
+  const price=C.cost(C.restore(),C.nodes[0],amount),total=16*price;
+  const exact=C.restore({dots:total});
+  const plan=C.buyAll(exact,amount);
+  assert.equal(plan.purchases.length,16);
+  assert.equal(plan.totals.dots,total);
+  assert.equal(exact.dots,0);
+  const short=C.restore({dots:total-(amount===5?1:total*Number.EPSILON)});
+  assert.equal(C.buyAll(short,amount).purchases.length,15);
+ }
+});

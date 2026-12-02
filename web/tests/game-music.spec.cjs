@@ -15,7 +15,7 @@ test("arcade music shuffles the full song catalog automatically before repeating
   for (let i = 0; i < totalTracks; i++) {
     const track = await page.evaluate(() => musicPlayer.track);
     heard.push(track);
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(false);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(false);
     // Exercise real Web Audio natural-end events without waiting ten minutes.
     await page.evaluate(() => musicPlayer.current.source.playbackRate.setValueAtTime(1000, audioContext.currentTime));
     await expect.poll(() => page.evaluate(() => musicPlayer.track)).not.toBe(track);
@@ -47,7 +47,7 @@ test('Boss Crush difficulties play increasingly heavy rock themes and return to 
     await page.locator('[data-game="boss"]').click();
     await page.locator(`[data-difficulty="${difficulty}"]`).click();
     expect(await page.evaluate(() => musicPlayer.theme)).toBe(`boss_${difficulty}`);
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(true);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(true);
     heard.push(await page.evaluate(() => musicPlayer.track));
     await expect.poll(() => page.evaluate(() => musicPlayer.voices.size)).toBe(1);
     await page.evaluate(() => {
@@ -137,7 +137,7 @@ test('each Turtle Dodge difficulty has its own looping theme with mute, pause, h
     expect(await page.evaluate(() => musicPlayer.theme)).toBe('arcade');
     await page.locator(`[data-difficulty="${mode}"]`).click();
     expect(await page.evaluate(() => musicPlayer.theme)).toBe(`dodge_${mode}`);
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(true);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(true);
     heard.push(await page.evaluate(() => musicPlayer.track));
     await expect.poll(() => page.evaluate(() => musicPlayer.voices.size)).toBe(1);
     await page.evaluate(() => {
@@ -207,6 +207,7 @@ test('Hangman plays its own theme in all difficulties, survives mute and hidden 
     await page.locator('[data-game="hangman"]').click();
     expect(await page.evaluate(() => musicPlayer.theme)).toBe('arcade');
     await page.locator(`[data-difficulty="${difficulty}"]`).click();
+    await page.waitForFunction(() => Boolean(musicPlayer.current));
     expect(await page.evaluate(() => ({ theme: musicPlayer.theme, track: musicPlayer.track,
       loop: musicPlayer.current.source.loop, duration: musicPlayer.current.source.buffer.duration })))
       .toEqual({ theme: 'hangman', track: 'hangman', loop: true, duration: 64 });
@@ -275,6 +276,7 @@ test('Key Rush plays its own theme through typing rounds, mute, and hidden tabs,
   await page.locator('[data-game="keyboard"]').click();
   expect(await page.evaluate(() => musicPlayer.theme)).toBe('arcade');
   await page.locator('[data-difficulty="progressive"]').click();
+  await page.waitForFunction(() => Boolean(musicPlayer.current));
   expect(await page.evaluate(() => ({ theme: musicPlayer.theme, track: musicPlayer.track,
     loop: musicPlayer.current.source.loop, duration: musicPlayer.current.source.buffer.duration })))
     .toEqual({ theme: 'keyrush', track: 'keyrush', loop: true, duration: 48 });
@@ -352,7 +354,7 @@ test("chiptune audio switches for every Pumpkin mode and obeys pause, mute, and 
     await page.locator(`[data-difficulty="${mode}"]`).click();
     expect(await page.evaluate(() => musicPlayer.theme)).toBe("pumpkin");
     await expect.poll(() => page.evaluate(() => musicPlayer.voices.size)).toBe(1);
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(true);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(true);
     await page.locator("#pause").click();
     await expect.poll(() => page.evaluate(() => musicPlayer.voices.size)).toBe(0);
     expect(await page.evaluate(() => musicPlayer.offset)).toBeGreaterThan(0);

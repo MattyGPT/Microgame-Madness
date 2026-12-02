@@ -108,6 +108,7 @@ const CoinDrop = (() => {
   const FORGE_AMOUNTS = BASE_AMOUNTS;
   const BUY_AMOUNTS = Object.freeze([...BASE_AMOUNTS,1e11,1e12,1e15,1e20,1e25,1e30,1e40,1e50,1e75,1e100,1e125,1e150,1e175,1e200]);
   function rankBase(node) { return Math.ceil(node.currency==='rubies'?6*2**(node.tier-6):node.currency==='scrap'?30*2**(node.tier-8):35*2.65**node.tier); }
+  const cheapestNode=nodes.reduce((best,node)=>rankBase(node)<rankBase(best)?node:best);
   // Sum each successive rank's price in constant time, without a flat-price cap.
   // Rank 1 costs base, rank 2 costs 4×base, rank 3 costs 9×base, and so on.
   function cost(p,node,amount=1) {
@@ -130,14 +131,19 @@ const CoinDrop = (() => {
   function planBuyAll(p,amount=1) {
     const purchases=[],totals={dots:0,rubies:0,scrap:0};
     if(!BUY_AMOUNTS.includes(amount))return {purchases,totals};
-    const draft={...p,levels:{...p.levels}};
+    // Accumulate each currency with compensated summation. Repeatedly debiting
+    // the wallet can round an exactly funded final category out of reach.
+    const rounding={dots:0,rubies:0,scrap:0};
     // Visit each category once in display order, using only the remaining wallet.
     for(const branch of branches){
       for(const node of branchNodes[branch.id].slice().reverse()){
-        if(!unlocked(draft,node))continue;
-        const price=cost(draft,node,amount);
-        if(!Number.isFinite(price)||draft[node.currency]<price)continue;
-        buy(draft,node.id,amount);totals[node.currency]+=price;
+        if(!unlocked(p,node))continue;
+        const price=cost(p,node,amount),currency=node.currency;
+        if(!Number.isFinite(price))continue;
+        const adjusted=price-rounding[currency],total=totals[currency]+adjusted;
+        if(total>p[currency])continue;
+        rounding[currency]=(total-totals[currency])-adjusted;
+        totals[currency]=total;
         purchases.push({id:node.id,amount,price,currency:node.currency});break;
       }
     }
@@ -145,7 +151,8 @@ const CoinDrop = (() => {
   }
   function buyAll(p,amount=1){
     const plan=planBuyAll(p,amount);
-    for(const purchase of plan.purchases)buy(p,purchase.id,purchase.amount);
+    for(const purchase of plan.purchases)p.levels[purchase.id]+=purchase.amount;
+    for(const [currency,total] of Object.entries(plan.totals))p[currency]-=total;
     return plan;
   }
   function award(p,map,dots,rubies=0,scrap=0) {
@@ -242,9 +249,9 @@ const CoinDrop = (() => {
       <div class="cd-table-tools"><span>3× playfield · ${nanogames.length} unique nanogames</span><button id="cd-reset-balls" title="Return active coins to the launcher; keep progress and collected rewards">Reset balls</button><button id="cd-zoom" aria-pressed="false">Zoom table</button></div><div class="cd-board-wrap"><canvas id="cd-board" width="840" height="1320" tabindex="0" aria-label="Coin Drop board. Left and right arrows aim; Space drops a coin. Use the aim slider and Drop button on touchscreens."></canvas><div id="cd-banner" hidden></div></div>
       <div class="cd-controls"><label>Aim <input id="cd-aim" type="range" min="30" max="810" value="420" aria-label="Coin launch position"></label><button id="cd-drop">Drop coin <span>Space</span></button></div><div class="cd-legend"><span>◎ Pop bumpers</span><span>↗ Slingshots</span><span>✳ Spinners</span><span>▰ Timed gates</span><span>DOT Bonus banks</span><span>◉ Nanogame pockets</span></div></section>
       <section data-panel="maps" hidden><h4>Your ${maps.length}-world expedition</h4><p>Clear each dot target to unlock the next world. Revisit cleared worlds to collect more resources. Switching worlds retires unfinished drops and keeps all collected rewards.</p><div id="cd-maps" class="cd-maps"></div></section>
-      <section data-panel="tree" hidden><h4>A little coin. An enormous future.</h4><p>${branches.length} branches · ${nodes.length} connected discoveries · repeatable ranks. Buy any node once to open the next. Later tiers give stronger ranks; deeper nodes cost Ruby Shards or minicoin scrap.</p><div class="cd-buy-all"><h4>Buy all categories</h4><p>Buy one batch of the highest unlocked, affordable tier in each category. Categories are visited in their displayed order using your remaining currency; unaffordable categories are skipped.</p><div class="cd-buy-amounts" role="group" aria-label="Buy all purchase amount">${BUY_AMOUNTS.map(n=>`<button type="button" data-buy-all-amount="${n}" aria-pressed="${n===1}">×${n<10000?n:fmt(n)}</button>`).join('')}</div><button type="button" id="cd-buy-all">Buy all</button><p id="cd-buy-all-summary" aria-live="polite"></p><details><summary>Preview upgrades</summary><ul id="cd-buy-all-preview"></ul></details></div><div class="cd-buy-amounts" role="group" aria-label="Upgrade purchase amount"><span>Buy ranks</span>${BUY_AMOUNTS.map(n=>`<button type="button" data-buy-amount="${n}" aria-pressed="${n===1}">×${n<10000?n:fmt(n)}</button>`).join('')}</div><p class="cd-note">Each node’s next rank costs its starting price × the new rank squared. Bulk prices include every rank’s increasing cost.</p><div id="cd-branches" class="cd-branches"></div><div id="cd-tree" class="cd-tree"></div></section>
+      <section data-panel="tree" hidden><h4>A little coin. An enormous future.</h4><p>${branches.length} branches · ${nodes.length} connected discoveries · repeatable ranks. Buy any node once to open the next. Later tiers give stronger ranks; deeper nodes cost Ruby Shards or minicoin scrap.</p><div class="cd-buy-all"><h4>Buy all categories</h4><p>The amount is ranks per category. Each rank costs its base price × its new rank squared. Buy one batch of the highest unlocked, affordable tier in each category. Categories are visited in their displayed order using your remaining currency; unaffordable categories are skipped.</p><div class="cd-buy-amounts" role="group" aria-label="Buy all purchase amount">${BUY_AMOUNTS.map(n=>`<button type="button" data-buy-all-amount="${n}" aria-pressed="${n===1}">×${n<10000?n:fmt(n)}</button>`).join('')}</div><button type="button" id="cd-buy-all">Buy all</button><p id="cd-buy-all-summary" aria-live="polite"></p><details><summary>Preview upgrades</summary><ul id="cd-buy-all-preview"></ul></details></div><div class="cd-buy-amounts" role="group" aria-label="Upgrade purchase amount"><span>Buy ranks</span>${BUY_AMOUNTS.map(n=>`<button type="button" data-buy-amount="${n}" aria-pressed="${n===1}">×${n<10000?n:fmt(n)}</button>`).join('')}</div><p class="cd-note">Each node’s next rank costs its starting price × the new rank squared. Bulk prices include every rank’s increasing cost.</p><div id="cd-branches" class="cd-branches"></div><div id="cd-tree" class="cd-tree"></div></section>
       <section data-panel="forge" hidden><h4>Small coins. Big ideas.</h4><p>Unlock Tiny Friends in the Minicoins branch. Their pocket landings create scrap as well as dots. Turn that scrap into useful machinery.</p><div class="cd-buy-amounts" role="group" aria-label="Forge purchase amount"><span>Craft batches</span>${FORGE_AMOUNTS.map(n=>`<button type="button" data-craft-amount="${n}" aria-pressed="${n===1}">×${n<10000?n:fmt(n)}</button>`).join('')}</div><p class="cd-note">Each craft raises that recipe’s next price by 10% of its starting cost. Bulk prices include every increase.</p><div class="cd-recipes"><article><span>ϟ</span><h4>Overdrive capsule</h4><p>At least double dots for your next 10 drops. Overdrive upgrades increase the multiplier.</p><button data-craft="boost">Craft · 20 scrap</button></article><article><span>◆</span><h4>Ruby synthesis</h4><p>Craft 3 rare Ruby Shards. Starts at 60 scrap.</p><button data-craft="ruby">Synthesize · 60 scrap</button></article><article><span>⌁</span><h4>Scrap Magnet</h4><p>Double minicoin scrap for your next 10 launches containing minicoins. Starts at 50 scrap.</p><button data-craft="magnet">Assemble · 50 scrap</button></article></div><p id="cd-boosts"></p></section>
-      <section data-panel="lab" hidden><span class="cd-kicker">NANO LAB · PLAY & LEARN</span><h4>Nano Lab</h4><p>Learn the skills behind each challenge, then practice. Lessons are untimed. Wins earn achievements, Cubies, and leaderboard points. Your Coin Drop currencies and campaign stay separate.</p><button id="cd-lab-random" type="button">Play random nanogame</button><div class="cd-lab-filters"><label>World <select id="cd-lab-world"><option value="all">All ${maps.length} worlds</option></select></label><label>Find a game <input id="cd-lab-search" type="search" placeholder="Name or challenge…" /></label></div><div id="cd-lab-grid" class="cd-lab-grid"></div></section><p id="cd-lab-result" role="status" aria-live="polite" hidden>Choose any nanogame to practice.</p>
+      <section data-panel="lab" hidden><span class="cd-kicker">NANO LAB · PLAY & LEARN</span><h4>Nano Lab</h4><p>Learn the skills behind each challenge, then practice. Lessons are untimed. Wins earn achievements, Cubies, and leaderboard points. Your Coin Drop currencies and campaign stay separate.</p><div class="cd-lab-launch"><button id="cd-lab-random" type="button">Play random nanogame</button><label><input id="cd-lab-autostart" type="checkbox"> Auto-start practice</label></div><div class="cd-lab-filters"><label>World <select id="cd-lab-world"><option value="all">All ${maps.length} worlds</option></select></label><label>Find a game <input id="cd-lab-search" type="search" placeholder="Name or challenge…" /></label></div><div id="cd-lab-grid" class="cd-lab-grid"></div></section><p id="cd-lab-result" role="status" aria-live="polite" hidden>Choose any nanogame to practice.</p>
       <p id="cd-status" role="status" aria-live="polite">Aim for the gold. Your first world awaits.</p><p id="cd-save" class="cd-note">Progress saves in this browser for your arcade profile.</p>`;
       this.canvas=root.querySelector('canvas');this.ctx=this.canvas.getContext('2d');
       const svg=document.querySelector('.shop-coin-front')?.cloneNode(true);
@@ -266,6 +273,11 @@ const CoinDrop = (() => {
       document.addEventListener('visibilitychange',()=>{this.last=0;this.silence();});
       this.$('cd-lab-world').append(...maps.map(m=>{const option=document.createElement('option');option.value=m.id;option.textContent=`${m.id+1} · ${m.name}`;return option;}));
       this.$('cd-lab-world').onchange=this.$('cd-lab-search').oninput=()=>this.renderLab();
+      const autoStart=this.$('cd-lab-autostart');
+      const syncAutoStart=()=>{autoStart.checked=Boolean(globalThis.ArcadeSettings?.get('nanoAutoStart'));};
+      syncAutoStart();
+      document.addEventListener('arcade-settings-change',syncAutoStart);
+      autoStart.onchange=()=>globalThis.ArcadeSettings.set('nanoAutoStart',autoStart.checked);
       this.$('cd-lab-random').onclick=()=>this.startNanoTest(nanogames[Math.floor(Math.random()*nanogames.length)].id);
       this.setupNano();this.load();this.setTab('board');requestAnimationFrame(t=>this.frame(t));
     }
@@ -288,9 +300,13 @@ const CoinDrop = (() => {
       if(!this.$('cd-lab-grid').children.length)this.$('cd-lab-grid').textContent='No nanogames match this search.';
     }
     startNanoTest(id,lesson=false){
-      if(this.blocked()||!this.labMode)return;const index=nanogames.findIndex(g=>g.id===id);if(index<0)return;
+      if(this.nano||this.blocked()||!this.labMode)return;const index=nanogames.findIndex(g=>g.id===id);if(index<0)return;
       const map=maps[Math.floor(index/3)],pocket=featuresFor(map).find(f=>f.game===id);
-      this.enterNano({x:pocket.x,y:pocket.y,r:12,boost:1,age:0},pocket,true);if(lesson){this.$('cd-nano-lesson').open=true;this.$('cd-nano-lesson').querySelector('summary').focus();}
+      this.enterNano({x:pocket.x,y:pocket.y,r:12,boost:1,age:0},pocket,true);
+      if(lesson){
+        this.$('cd-nano-lesson').open=true;
+        this.$('cd-nano-lesson').querySelector('summary').focus();
+      }else if(this.$('cd-lab-autostart').checked)this.startNano();
     }
     reportWorld(){const world=Math.min(maps.length,this.p.cleared+1);this.reportedWorlds?.set(this.identity,Math.max(this.reportedWorlds.get(this.identity)||0,world));this.onResult?.(this.identity,'coindrop',{score:world,highestUnlockedWorld:world,bankedCoins:0,won:true});}
     syncWorld(){if(!this.p||this.labMode||this.blocked?.()||(!this.p.cleared&&!this.p.drops))return;const world=Math.min(maps.length,this.p.cleared+1);if((this.reportedWorlds?.get(this.identity)||0)>=world)return;this.reportWorld();}
@@ -557,8 +573,20 @@ const CoinDrop = (() => {
         const plan=planBuyAll(this.p,this.buyAllAmount),allButton=this.$('cd-buy-all');
         allButton.textContent=`Buy all ×${fmt(this.buyAllAmount)} · ${plan.purchases.length} categories`;allButton.disabled=!plan.purchases.length;
         const summary=this.$('cd-buy-all-summary');summary.replaceChildren();
-        for(const [currency,label]of [['dots','dots'],['rubies','Ruby Shards'],['scrap','minicoin scrap']]){
-          const span=document.createElement('span');span.dataset.currency=currency;span.textContent=`${fmt(plan.totals[currency])} ${label}`;summary.append(span);
+        const labels={dots:'dots',rubies:'Ruby Shards',scrap:'minicoin scrap'};
+        const prices=totals=>Object.entries(totals).filter(([,value])=>value>0).map(([key,value])=>`${fmt(value)} ${labels[key]}`).join(' + ');
+        if(plan.purchases.length)summary.textContent='Total purchase price: '+prices(plan.totals)+'.';
+        if(plan.purchases.length<branches.length){
+          const full=planBuyAll({...this.p,dots:Infinity,rubies:Infinity,scrap:Infinity},this.buyAllAmount);
+          const note=document.createElement('span');
+          if(full.purchases.length){
+            note.textContent=`Highest eligible tiers across ${full.purchases.length} categories cost ${prices(full.totals)}.`;
+          }else if(cost({levels:{}},cheapestNode,this.buyAllAmount)===Infinity){
+            note.textContent=`Even one category costs more than the ${fmt(LIMIT)} wallet limit at ×${fmt(this.buyAllAmount)}. Choose a smaller batch.`;
+          }else{
+            note.textContent='No unlocked tier can gain this batch within the rank and currency limits. Choose another batch size.';
+          }
+          summary.append(note);
         }
         this.$('cd-buy-all-preview').replaceChildren(...plan.purchases.map(purchase=>{const node=nodes.find(n=>n.id===purchase.id),item=document.createElement('li');item.dataset.currency=purchase.currency;item.textContent=`${branches[node.bi].name}: ${node.name} (tier ${node.tier+1}) ×${fmt(purchase.amount)} · ${fmt(purchase.price)} ${purchase.currency}`;return item;}));
         this.root.querySelectorAll('[data-buy-amount]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.buyAmount)===this.buyAmount)));

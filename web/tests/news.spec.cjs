@@ -9,7 +9,7 @@ test('news spans the grid, reads only while visible, and shows Cubie warning',as
  await page.waitForTimeout(2500);await page.locator('#news-close').click();await page.waitForTimeout(3000);
  await expect(page.locator('#news-badge')).toBeVisible();
  await page.locator('#news-open').click();await expect(page.locator('#news-badge')).toBeHidden({timeout:8000});
- await page.locator('#news-suggestions').click();await page.locator('#news-comment').fill('bad word');await page.locator('#news-compose button').click();
+ await page.locator('#news-suggestions').click();await page.locator('#news-write').click();await page.locator('#news-comment').fill('bad word');await page.locator('#news-compose button').click();
  await expect(page.locator('#news-kind')).toBeVisible();await expect(page.locator('#news-kind-message')).toContainText('10 minutes');
  await expect(page.locator('#news-kind-art svg')).toBeVisible();
 });
@@ -116,8 +116,8 @@ test('creator access recovers when the local server becomes available and likes 
  await page.route('**/leaderboard-config.json',r=>r.fulfill({json:{url:'https://news.test',key:'public'}}));
  await page.route('https://news.test/**',r=>r.fulfill({json:{posts:[{id:'post',title:'Update',body:'Hello',created_at:'2026-11-23',likes:liked?1:0,local_liked:liked}],comments:[]}}));
  await page.route('**/__news',r=>{const b=r.request().postDataJSON();if(!available)return r.fulfill({status:404,json:{}});if(b.action==='postLike')liked=!liked;return r.fulfill({json:b.action==='status'?{moderator:true}:{}});});
- await page.goto('/');await page.locator('#news-open').click();await expect(page.locator('#news-publish')).toBeHidden();available=true;
- await expect(page.locator('#news-publish')).toBeVisible({timeout:15000});await expect(page.locator('#autumn-open')).toBeVisible();
+ await page.goto('/');await page.locator('#news-open').click();await expect(page.locator('#news-write')).toBeHidden();available=true;
+ await expect(page.locator('#news-write')).toBeVisible({timeout:15000});await expect(page.locator('#autumn-open')).toBeVisible();
  const like=page.locator('[data-like="post"]');await like.click();await expect(like).toHaveAttribute('aria-pressed','true');await expect(like).toContainText('1');
  await like.click();await expect(like).toHaveAttribute('aria-pressed','false');
 });
@@ -163,7 +163,7 @@ test('players whose saved session needs sign-in can still read News and Suggesti
  await expect(page.locator('#news-list')).toContainText('Public suggestion');
  await page.locator('#news-posts').click();
  await expect(page.locator('#news-list')).toContainText('Public update');
- await expect(page.locator('#news-publish')).toBeHidden();
+ await expect(page.locator('#news-write')).toBeHidden();
 });
 
 test('switching tabs during an outage uses the matching cached feed',async({page})=>{
@@ -185,4 +185,142 @@ test('switching tabs during an outage uses the matching cached feed',async({page
  offline=false;
  await page.locator('#news-refresh').click();
  await expect(page.locator('#news-status')).toBeEmpty();
+});
+
+for(const [mime,file] of [['image/png','idea.png'],['video/mp4','idea.mp4']]){
+ test('suggestion file picker posts and reopens '+mime,async({page})=>{
+  const buffer=mime==='image/png'?Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9kAAAAASUVORK5CYII=','base64'):require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../media/balloon-pop-preview.mp4'));
+  let comments=[];
+  await page.addInitScript(()=>localStorage.setItem('microgame-madness.welcome.v1','complete'));
+  await page.route('**/leaderboard-config.json',r=>r.fulfill({json:{url:'https://news.test',key:'public'}}));
+  await page.route('**/__news',r=>r.fulfill({status:404,json:{}}));
+  await page.route('https://news.test/**',async r=>{
+   const method=r.request().url().split('/').pop();
+   if(method==='news_attach_suggestion'){
+    const data=r.request().postDataJSON();
+    expect(data).toEqual({body:'My idea',mime,encoded:buffer.toString('base64')});
+    comments=[{id:'idea',body:data.body,name:'Player',media_type:mime}];
+    return r.fulfill({json:{id:'idea'}});
+   }
+   if(method==='news_attachment')return r.fulfill({json:buffer.toString('base64')});
+   return r.fulfill({json:{posts:[],comments}});
+  });
+  async function open(){await page.goto('/');await page.locator('#news-open').click();await page.locator('#news-suggestions').click();}
+  await open();
+  await page.locator('#news-write').click();await page.locator('#news-comment').fill('My idea');
+  await page.getByLabel('Upload a picture or video').setInputFiles({name:file,mimeType:mime,buffer});
+  await page.getByRole('button',{name:'Post suggestion'}).click();
+  await expect(page.locator('[data-attachment]')).toBeVisible();
+  await open();
+  await page.locator('[data-attachment]').click();
+  const media=page.locator(mime==='image/png'?'.news-attachment img':'.news-attachment video');
+  await expect.poll(()=>media.evaluate(el=>el.naturalWidth||el.videoWidth)).toBeGreaterThan(0);
+ });
+}
+
+test('suggestions move between status grids and only the local creator can change them',async({page},info)=>{
+ let status='open',local=true;
+ await page.addInitScript(()=>localStorage.setItem('microgame-madness.welcome.v1','complete'));
+ await page.route('**/leaderboard-config.json',r=>r.fulfill({json:{url:'https://news.test',key:'public'}}));
+ await page.route('https://news.test/**',r=>r.fulfill({json:{posts:[],comments:[
+  {id:'idea',name:'Player',body:'Auto aim',declined:status==='declined',resolved:status==='resolved'},
+  {id:'other',name:'Another player',body:'More games'}
+ ]}}));
+ await page.route('**/__news',r=>{
+  if(!local)return r.fulfill({status:404,json:{}});
+  const data=r.request().postDataJSON();
+  if(data.action==='setSuggestionStatus'){expect(data.id).toBe('idea');status=data.status;}
+  return r.fulfill({json:data.action==='status'?{moderator:true}:[]});
+ });
+ async function open(){
+  await page.goto('/');
+  await page.locator('#news-open').click();
+  await page.locator('#news-suggestions').click();
+ }
+ const idea=page.locator('.news-suggestion').filter({hasText:'Auto aim'});
+ const filter=value=>page.locator('[data-status-filter="'+value+'"]').click();
+ await open();
+ await expect(page.locator('.news-suggestion')).toHaveCount(2);
+ const positions=await page.locator('.news-suggestion').evaluateAll(cards=>cards.map(card=>card.offsetLeft));
+ expect(positions[0]===positions[1]).toBe(info.project.name==='mobile');
+ for(const [action,group,undo] of [['Decline suggestion','declined','Undo decline'],['Resolve','resolved','Undo resolve']]){
+  await idea.getByRole('button',{name:action,exact:true}).click();
+  await expect(idea).toHaveCount(0);
+  await filter(group);
+  await expect(idea.locator('.news-decision')).toContainText(group==='declined'?'Declined':'Resolved');
+  await idea.getByRole('button',{name:undo}).click();
+  await expect(idea).toHaveCount(0);
+  await filter('open');
+  await expect(idea).toBeVisible();
+ }
+ await idea.getByRole('button',{name:'Resolve',exact:true}).click();
+ await expect(idea).toHaveCount(0);
+ local=false;
+ await open();await filter('resolved');
+ await expect(idea).toBeVisible();
+ await expect(page.locator('[data-decision]')).toHaveCount(0);
+});
+
+test('scrolling a full suggestion board keeps the arcade in place',async({page,isMobile})=>{
+ const comments=Array.from({length:100},(_,i)=>({id:String(i),name:'Player',body:'Idea '+i,cubie:'shop_disco'}));
+ await page.addInitScript(()=>localStorage.setItem('microgame-madness.welcome.v1','complete'));
+ await page.route('**/leaderboard-config.json',r=>r.fulfill({json:{url:'https://news.test',key:'public'}}));
+ await page.route('https://news.test/**',r=>r.fulfill({json:{posts:[],comments}}));
+ await page.route('**/__news',r=>r.fulfill({json:{moderator:false}}));
+ await page.goto('/');
+ await page.locator('#news-open').click();
+ await page.locator('#news-suggestions').click();
+ const list=page.locator('#news-scroll');
+ await expect(list.locator('.news-suggestion')).toHaveCount(100);
+ await list.scrollIntoViewIfNeeded();
+ const arcadeY=await page.evaluate(()=>scrollY);
+ const avatars=list.locator('.news-avatar svg');
+ await expect.poll(()=>avatars.count()).toBeGreaterThan(0);
+ expect(await avatars.count()).toBeLessThan(100);
+ const box=await list.boundingBox();
+ const x=Math.round(box.x+box.width/2), y=Math.round(box.y+box.height/2);
+ const cdp=isMobile?await page.context().newCDPSession(page):null;
+ async function scrollDown(){
+  if(cdp){
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   for(let dy=10;dy<=80;dy+=10)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-dy}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{
+   await page.mouse.move(x,y);
+   await page.mouse.wheel(0,500);
+  }
+ }
+ await scrollDown();
+ await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ await list.evaluate(el=>el.scrollTop=el.scrollHeight);
+ await scrollDown();
+ await expect(list.locator('.news-suggestion').last().locator('svg')).toBeAttached();
+ expect(await page.evaluate(()=>scrollY)).toBe(arcadeY);
+ await page.locator('#news-close').click();
+ await expect(page.locator('#news-dialog')).toBeHidden();
+ expect(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden');
+});
+
+test('posting controls stay reachable while reading and while drafting in a short viewport',async({page},info)=>{
+ await page.setViewportSize({width:info.project.name==='mobile'?390:1000,height:520});
+ await page.addInitScript(()=>localStorage.setItem('microgame-madness.welcome.v1','complete'));
+ await page.route('**/leaderboard-config.json',r=>r.fulfill({json:{url:'https://news.test',key:'public'}}));
+ const posts=Array.from({length:20},(_,i)=>({id:'post'+i,title:'Update '+i,body:'Arcade news',created_at:'2026-11-19'}));
+ await page.route('https://news.test/**',r=>r.fulfill({json:{posts,comments:[]}}));
+ await page.route('**/__news',r=>r.fulfill({json:r.request().postDataJSON().action==='status'?{moderator:true}:[]}));
+ await page.goto('/');await page.locator('#news-open').click();
+ await expect(page.locator('.news-entry')).toHaveCount(20);
+ await page.locator('#news-scroll').evaluate(el=>el.scrollTop=el.scrollHeight);
+ await page.locator('#news-dialog').evaluate(el=>el.scrollTop=el.scrollHeight);
+ const write=page.getByRole('button',{name:'Write news',exact:true});
+ await expect(write).toBeInViewport({ratio:1});await write.click();
+ await page.locator('#news-title').fill('New update');
+ await page.locator('#news-body').fill('Ready to play');
+ await expect(page.getByRole('button',{name:'Publish news for everyone'})).toBeInViewport({ratio:1});
+ await page.getByRole('button',{name:'Close editor'}).click();
+ await write.click();await expect(page.locator('#news-title')).toHaveValue('New update');
+ await page.getByRole('button',{name:'Publish news for everyone'}).click();
+ await expect(page.locator('#news-editor')).toBeHidden();
+ await page.locator('#news-suggestions').click();await page.locator('#news-write').click();
+ await expect(page.getByRole('button',{name:'Post suggestion',exact:true})).toBeInViewport({ratio:1});
 });

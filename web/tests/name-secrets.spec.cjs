@@ -270,7 +270,7 @@ test('ROCKNROY randomly selects all five original songs, returns to arcade, and 
     await page.locator('#player').fill('  rOcKnRoY  ');
     await page.evaluate(() => { Math.random = window.originalRockRandom; });
     await expect.poll(() => page.evaluate(() => musicPlayer.theme)).toBe(tracks[i]);
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(false);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(false);
     await expect(page.locator('#profile-score')).toHaveText('2440');
     await expect(page.locator('#name-surprise')).toBeHidden();
     if (!i) {
@@ -289,11 +289,12 @@ test('ROCKNROY randomly selects all five original songs, returns to arcade, and 
     }
     // Exercise the real source's natural end event without waiting a minute
     // per song. No manual onended callback or replacement audio buffer.
+    await page.waitForFunction(() => Boolean(musicPlayer.current));
     await page.evaluate(() => musicPlayer.current.source.playbackRate.setValueAtTime(100, audioContext.currentTime));
     await expect.poll(() => page.evaluate(() => musicPlayer.oneShot)).toBe(null);
     await expect.poll(() => page.evaluate(() => musicPlayer.voices.size)).toBe(1);
     expect(await page.evaluate(() => musicPlayer.theme)).toBe('arcade');
-    expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(false);
+    await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(false);
   }
   await page.reload();
   await expect(page.locator('#runtime-status')).toContainText('All games ready', { timeout: 30000 });
@@ -357,6 +358,7 @@ test('ROCKNROY respects mute, visibility and game pause, and can replace a name 
   await page.locator('#pause').click();
   expect(await page.evaluate(() => musicPlayer.theme)).toMatch(/^rock_/);
   await page.locator('#exit').click();
+  await page.waitForFunction(() => Boolean(musicPlayer.current));
   await page.evaluate(() => musicPlayer.current.source.playbackRate.setValueAtTime(100, audioContext.currentTime));
   await expect.poll(() => page.evaluate(() => musicPlayer.theme)).toBe('arcade');
   await expect.poll(() => page.evaluate(() => musicPlayer.voices.size)).toBe(1);
@@ -428,9 +430,10 @@ test("ROCKNROY and The King's Wrath work together and restore the boss theme", a
   await expect(page.locator('#game-canvas')).toBeVisible();
   expect(await page.evaluate(() => snapshot.mode)).toBe('wrath');
   expect(await page.evaluate(() => musicPlayer.theme)).toMatch(/^rock_/);
+  await page.waitForFunction(() => Boolean(musicPlayer.current));
   await page.evaluate(() => musicPlayer.current.source.playbackRate.setValueAtTime(100, audioContext.currentTime));
   await expect.poll(() => page.evaluate(() => musicPlayer.theme)).toBe('pumpkin');
-  expect(await page.evaluate(() => musicPlayer.current.source.loop)).toBe(true);
+  await expect.poll(() => page.evaluate(() => musicPlayer.current?.source.loop)).toBe(true);
   expect(await page.evaluate(() => achievementTracker.data.unlocked.name_rocknroy)).toBeTruthy();
   await page.locator('#exit').click();
   expect(await page.evaluate(() => musicPlayer.theme)).toBe('arcade');

@@ -2194,18 +2194,26 @@ A
             </section>
             <section id="shop-room" aria-label="Cubie Shop" hidden>
               <div class="shop-heading"><div><p class="eyebrow">CUBIE CASH</p><h3>Little outfits. Big personality.</h3></div><strong id="shop-balance" aria-live="polite"></strong></div>
-              <p>Earn Cash by playing, then collect Cubie Customs, Turtle Customs, and Turtle Trails. Your purchases stay in this browser profile.</p>
+              <p>Earn Cash by playing, then collect Cubie Customs, Turtle Customs, Turtle Trails, and Treasure Trove finishes. Your purchases stay in this browser profile.</p>
               <p id="shop-progress"></p><p id="shop-status" role="status" aria-live="polite"></p>
               <details><summary>How to earn Cubie Cash</summary><p>Score × game multiplier × difficulty bonus = converted score. Every 100 converted score earns 1 Cubie Cash. Partial Cash carries over between rounds. Finished rounds earn Cash once, even if you lose; Key Rush also pays when you exit. Temporary Core practice does not award Cash.</p><div id="shop-rates"></div></details>
               <label class="catalog-search" for="shop-search">Search shop
-                <input id="shop-search" type="search" placeholder="Name, tier, or description…" aria-controls="shop-grid trail-grid turtle-custom-grid" autocomplete="off" />
+                <input id="shop-search" type="search" placeholder="Name, tier, or description…" aria-controls="shop-grid trail-grid turtle-custom-grid shop-treasure-grid" autocomplete="off" />
               </label>
               <p id="shop-search-status" class="search-status" role="status"></p>
               <div class="shop-categories" role="group" aria-label="Shop category">
                 <button type="button" id="shop-customs-tab" aria-controls="shop-grid" aria-pressed="true">Cubie Customs</button>
                 <button type="button" id="shop-turtles-tab" aria-controls="turtle-custom-room" aria-pressed="false">Turtle Customs · 57</button>
                 <button type="button" id="shop-trails-tab" aria-controls="trail-room" aria-pressed="false">Turtle Trails · 48</button>
+                <button type="button" id="shop-treasure-tab" aria-controls="shop-treasure-room" aria-pressed="false">Treasure Trove finishes</button>
               </div>
+              <section id="shop-treasure-room" aria-label="Treasure Trove finishes" hidden>
+                <div class="shop-categories" role="tablist" aria-label="Treasure finish type">
+                  <button type="button" role="tab" id="shop-chests-tab" aria-selected="true" aria-controls="shop-treasure-grid" data-slot="treasureChest">Chests</button>
+                  <button type="button" role="tab" id="shop-diamonds-tab" aria-selected="false" aria-controls="shop-treasure-grid" data-slot="treasureDiamond" tabindex="-1">Diamonds</button>
+                </div>
+                <div id="shop-treasure-grid" role="tabpanel" aria-labelledby="shop-chests-tab"></div>
+              </section>
               <div id="shop-grid"></div>
               <section id="turtle-custom-room" aria-label="Turtle Customs" hidden>
                 <div class="trail-heading"><div><h4>A shell for every adventure.</h4><p id="turtle-custom-equipped">Equipped: Classic turtle</p></div><button type="button" id="turtle-custom-remove">Classic turtle</button></div>
@@ -2463,17 +2471,29 @@ A
     <div id="rift-screen-glitch" data-fullscreen-overlay aria-hidden="true"></div>
     <div id="gaster-blackout" data-fullscreen-overlay aria-hidden="true" hidden></div>
     <dialog id="news-dialog" class="news-dialog" aria-labelledby="news-heading">
-      <div class="news-heading"><div><p class="eyebrow">THE COMMUNITY NOTICEBOARD</p><h2 id="news-heading">Microgame News</h2></div><button id="news-close" aria-label="Close news">✕</button></div>
-      <div class="news-tabs" role="tablist" aria-label="Community"><button id="news-posts" role="tab" aria-selected="true" aria-controls="news-list">News <span id="news-posts-badge" class="news-count" hidden></span></button><button id="news-suggestions" role="tab" aria-selected="false" aria-controls="news-list">Suggestions <span id="news-suggestions-badge" class="news-count" hidden></span></button><button id="news-refresh" role="button">Refresh</button></div>
+      <div class="news-heading"><div><p class="eyebrow">THE COMMUNITY NOTICEBOARD</p><h2 id="news-heading">Microgame News</h2></div><button id="news-write" type="button" hidden aria-haspopup="dialog" aria-controls="news-editor">Write news</button><button id="news-close" aria-label="Close news">✕</button></div>
+      <div class="news-tabs" role="tablist" aria-label="Community"><button id="news-posts" role="tab" aria-selected="true" aria-controls="news-list">News <span id="news-posts-badge" class="news-count" hidden></span></button><button id="news-suggestions" role="tab" aria-selected="false" aria-controls="news-list">Suggestions <span id="news-suggestions-badge" class="news-count" hidden></span></button><span id="news-status-tabs" role="group" aria-label="Suggestion status" hidden>
+        <button type="button" data-status-filter="open" aria-pressed="true" aria-controls="news-list">Open</button>
+        <button type="button" data-status-filter="resolved" aria-pressed="false" aria-controls="news-list">Resolved</button>
+        <button type="button" data-status-filter="declined" aria-pressed="false" aria-controls="news-list">Declined</button>
+      </span><button id="news-refresh" role="button">Refresh</button></div>
       <p class="news-intro">From the creators’ desk to your next big idea. Catch up, share a suggestion, and help shape the arcade.</p>
       <div class="news-tools"><label>Search the board<input id="news-search" type="search" maxlength="120" placeholder="Find an update or idea…"></label><label>Sort by<select id="news-sort"><option value="newest">Newest first</option><option value="popular">Most liked</option></select></label><label>Show<select id="news-filter"><option value="all">Everything</option><option value="unread">Unread news</option><option value="creator">Creator-liked ideas</option></select></label></div>
       <div class="news-feed-meta"><span id="news-results" aria-live="polite"></span><span id="news-updated"></span></div>
       <p id="news-status" role="status"></p>
       <div id="news-scroll" class="news-scroll"><div id="news-list" role="tabpanel"></div></div>
       <section id="news-reward" class="news-reward" hidden aria-label="News Cubie achievement"><span id="news-reward-art" aria-hidden="true"></span><div><strong>FRONT-PAGE THINKER</strong><p id="news-reward-copy"></p><progress id="news-reward-progress" max="10" value="0" aria-label="Creator-approved suggestions"></progress></div></section>
-      <form id="news-compose" hidden><label for="news-comment">Your next big idea</label><textarea id="news-comment" maxlength="1000" required placeholder="A new game? A tiny improvement? Share your idea…"></textarea><small>Sign in to comment. Your name, equipped Cubie, and top-three game placements appear with your idea. Kind words only. One suggestion every 3 seconds.</small><p><button type="submit">Post suggestion</button></p></form>
-      <form id="news-publish" hidden><h3 id="news-creator-label">Nate’s creator desk</h3><label for="news-title">Post title</label><input id="news-title" maxlength="120" required><label for="news-body">Update or bug fix</label><textarea id="news-body" maxlength="4000" required></textarea><button type="submit">Publish news for everyone</button></form>
       <div id="news-moderation" hidden><button id="news-blocked">Manage blocked players</button><div id="news-block-list"></div></div>
+    </dialog>
+    <dialog id="news-editor" class="news-dialog" aria-labelledby="news-editor-title">
+      <header class="news-heading"><h2 id="news-editor-title">Write news</h2><button id="news-editor-close" type="button" aria-label="Close editor">✕</button></header>
+      <p id="news-editor-status" role="status"></p>
+      <form id="news-compose" hidden><div class="news-editor-fields"><label for="news-comment">Your next big idea</label><textarea id="news-comment" maxlength="1000" required placeholder="A new game? A tiny improvement? Share your idea…"></textarea>
+        <label for="news-file">Upload a picture or video (optional)</label>
+        <input id="news-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm" aria-describedby="news-file-help">
+        <small id="news-file-help">One JPG, PNG, GIF, WebP, MP4, or WebM file, up to 3 MB.</small>
+        <small>Sign in to comment. Your name, equipped Cubie, and top-three game placements appear with your idea. Kind words only. One suggestion every 3 seconds.</small></div><footer><button type="submit">Post suggestion</button></footer></form>
+      <form id="news-publish" hidden><div class="news-editor-fields"><h3 id="news-creator-label">Nate’s creator desk</h3><label for="news-title">Post title</label><input id="news-title" maxlength="120" required><label for="news-body">Update or bug fix</label><textarea id="news-body" maxlength="4000" required></textarea></div><footer><button type="submit">Publish news for everyone</button></footer></form>
     </dialog>
     <dialog id="news-kind" class="news-dialog" aria-labelledby="news-kind-title"><div id="news-kind-art" class="news-kind-art"></div><h2 id="news-kind-title">Kind Words Only</h2><p id="news-kind-message"></p><button id="news-kind-close">I understand</button></dialog>
     <dialog id="autumn-room" class="autumn-room" aria-labelledby="autumn-title">

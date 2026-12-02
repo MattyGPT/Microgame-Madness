@@ -249,7 +249,11 @@ test('mobile joystick supports diagonals, a second finger, and safe release in e
     await page.locator(`[data-game="${mode}"]`).click();
     await page.locator('#difficulty-choices button').first().click();
     // Freeze combat while exercising real touch input so enemy hits cannot end the test.
-    await page.evaluate(() => { lastFrame = performance.now(); window.requestAnimationFrame = () => 0; });
+    if (mode === 'dodge') await page.evaluate(() => {
+      lastFrame = performance.now();
+      const schedule = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = callback => callback === frame ? 0 : schedule(callback);
+    });
     const stick = page.locator('#touch-joystick');
     await expect(stick).toBeInViewport({ ratio: 1 });
     await expect(page.locator('[data-key="Left"]')).toHaveCount(0);
